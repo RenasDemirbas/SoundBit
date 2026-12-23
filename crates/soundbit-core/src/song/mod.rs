@@ -7,9 +7,12 @@
 mod data;
 mod instruments;
 mod patterns;
+mod placed;
 mod tracks;
 
 use serde::{Deserialize, Serialize};
+
+pub use placed::PlacedNote;
 
 use crate::arrangement::Track;
 use crate::chip::{self, ProfileViolation};
@@ -92,7 +95,7 @@ impl Song {
     /// # Errors
     ///
     /// Returns [`ModelError::PatternDoesNotFit`] if a pattern has notes beyond the new bar
-    /// length.
+    /// length, and [`ModelError::PedalOutsideBar`] if the pedal goes down beyond it.
     pub fn set_timing(&mut self, timing: TimeSettings) -> Result<TimeSettings, ModelError> {
         let steps_per_bar = timing.steps_per_bar();
         if let Some((pattern, needed)) = self
@@ -106,6 +109,9 @@ impl Song {
                 needed,
                 steps_per_bar,
             });
+        }
+        for (_, pattern) in self.patterns.iter() {
+            patterns::check_pedal(pattern, steps_per_bar)?;
         }
         Ok(std::mem::replace(&mut self.timing, timing))
     }
@@ -169,10 +175,24 @@ impl Song {
 
     /// Arrangement length in seconds, without release tails.
     pub fn length_seconds(&self) -> f64 {
-        let steps = f64::from(self.length_bars()) * f64::from(self.timing.steps_per_bar());
+        self.seconds_at(self.arrangement_end())
+    }
+
+    /// Time in seconds until the last note has ended, at least [`Song::length_seconds`]. The
+    /// pedal can make it longer.
+    pub fn playing_seconds(&self) -> f64 {
+        self.seconds_at(self.last_note_end().max(self.arrangement_end()))
+    }
+
+    /// The step right after the last bar with a clip.
+    fn arrangement_end(&self) -> u32 {
+        u32::from(self.length_bars()) * u32::from(self.timing.steps_per_bar())
+    }
+
+    fn seconds_at(&self, step: u32) -> f64 {
         let steps_per_minute =
             f64::from(self.timing.bpm.get()) * f64::from(self.timing.steps_per_beat.get());
-        steps * 60.0 / steps_per_minute
+        f64::from(step) * 60.0 / steps_per_minute
     }
 }
 

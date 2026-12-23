@@ -112,6 +112,39 @@ pub enum ModelError {
         end: u16,
     },
 
+    /// A pedal span without a duration.
+    #[error("the pedal span at step {start} must be at least 1 step long")]
+    EmptyPedalSpan {
+        /// Start step of the span.
+        start: u16,
+    },
+
+    /// The pedal is pressed while it is already down.
+    #[error(
+        "the pedal span at step {start} starts while the one from step {previous} is still down; \
+         end that one at step {start} or earlier"
+    )]
+    OverlappingPedal {
+        /// Start step of the later span.
+        start: u16,
+        /// Start step of the earlier span.
+        previous: u16,
+    },
+
+    /// A pedal span starts after the end of the bar or is too long.
+    #[error(
+        "the pedal span at step {start} with length {length} must start in the bar of \
+         {steps_per_bar} steps (numbered from 0) and last at most 16 bars"
+    )]
+    PedalOutsideBar {
+        /// Start step of the span.
+        start: u16,
+        /// Length of the span in steps.
+        length: u16,
+        /// Steps available in one bar.
+        steps_per_bar: u16,
+    },
+
     /// New time settings would cut off notes of an existing pattern.
     #[error(
         "{pattern} has notes up to step {needed}, which does not fit in {steps_per_bar} steps \
