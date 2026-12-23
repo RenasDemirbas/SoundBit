@@ -7,6 +7,7 @@
 mod data;
 mod instruments;
 mod patterns;
+mod tempo;
 mod tracks;
 
 use serde::{Deserialize, Serialize};
@@ -16,7 +17,7 @@ use crate::chip::{self, ProfileViolation};
 use crate::collection::Collection;
 use crate::{
     ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, Reverb,
-    Scale, TimeSettings, TrackId,
+    Scale, TempoPoint, TimeSettings, TrackId,
 };
 
 /// Descriptive information about a song.
@@ -38,6 +39,7 @@ pub struct SongMeta {
 pub struct Song {
     meta: SongMeta,
     timing: TimeSettings,
+    tempo_points: Vec<TempoPoint>,
     scale: Scale,
     chip_profile: ChipProfile,
     reverb: Reverb,
@@ -62,6 +64,7 @@ impl Song {
                 ..SongMeta::default()
             },
             timing: TimeSettings::default(),
+            tempo_points: Vec::new(),
             scale: Scale::default(),
             chip_profile: ChipProfile::default(),
             reverb: Reverb::default(),
@@ -82,7 +85,7 @@ impl Song {
         std::mem::replace(&mut self.meta, meta)
     }
 
-    /// Tempo and grid.
+    /// Tempo and grid. The tempo applies until the first of the [`Song::tempo_points`].
     pub fn timing(&self) -> TimeSettings {
         self.timing
     }
@@ -92,7 +95,7 @@ impl Song {
     /// # Errors
     ///
     /// Returns [`ModelError::PatternDoesNotFit`] if a pattern has notes beyond the new bar
-    /// length.
+    /// length, and [`ModelError::PositionOutsideBar`] if a tempo point lies beyond it.
     pub fn set_timing(&mut self, timing: TimeSettings) -> Result<TimeSettings, ModelError> {
         let steps_per_bar = timing.steps_per_bar();
         if let Some((pattern, needed)) = self
@@ -106,6 +109,9 @@ impl Song {
                 needed,
                 steps_per_bar,
             });
+        }
+        for point in &self.tempo_points {
+            point.at.check(steps_per_bar)?;
         }
         Ok(std::mem::replace(&mut self.timing, timing))
     }
@@ -165,14 +171,6 @@ impl Song {
             .map(|(_, track)| track.end_bar())
             .max()
             .unwrap_or(0)
-    }
-
-    /// Arrangement length in seconds, without release tails.
-    pub fn length_seconds(&self) -> f64 {
-        let steps = f64::from(self.length_bars()) * f64::from(self.timing.steps_per_bar());
-        let steps_per_minute =
-            f64::from(self.timing.bpm.get()) * f64::from(self.timing.steps_per_beat.get());
-        steps * 60.0 / steps_per_minute
     }
 }
 

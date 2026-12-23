@@ -2,7 +2,7 @@
 
 use thiserror::Error;
 
-use crate::{InstrumentId, PatternId, Pitch, TrackId};
+use crate::{InstrumentId, PatternId, Pitch, SongPosition, TrackId};
 
 /// A change was rejected because it would leave the song in an invalid state.
 ///
@@ -110,6 +110,24 @@ pub enum ModelError {
         start: u16,
         /// Bar after the last bar of the loop.
         end: u16,
+    },
+
+    /// A point is placed on a step that its bar does not have.
+    #[error("{position} does not exist: a bar has {steps_per_bar} steps, numbered from 0")]
+    PositionOutsideBar {
+        /// The rejected position.
+        position: SongPosition,
+        /// Steps available in one bar.
+        steps_per_bar: u16,
+    },
+
+    /// Two points of the same kind share a position.
+    #[error("there are two {what} at {position}; keep only one of them")]
+    DuplicatePoint {
+        /// Human-readable kind of the points.
+        what: &'static str,
+        /// The position they share.
+        position: SongPosition,
     },
 
     /// New time settings would cut off notes of an existing pattern.
