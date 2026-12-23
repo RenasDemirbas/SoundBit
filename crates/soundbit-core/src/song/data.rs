@@ -56,11 +56,25 @@ impl TryFrom<SongData> for Song {
         };
         song.validate()?;
         song.set_tempo_points(data.tempo_points)?;
+        song.sort_volume_curves()?;
         Ok(song)
     }
 }
 
 impl Song {
+    /// Brings the points of every volume curve in order and rejects duplicates.
+    fn sort_volume_curves(&mut self) -> Result<(), ModelError> {
+        let tracks: Vec<_> = self
+            .tracks
+            .iter()
+            .map(|(id, track)| (id, track.volume_curve().to_vec()))
+            .collect();
+        for (id, points) in tracks {
+            self.set_volume_curve(id, points)?;
+        }
+        Ok(())
+    }
+
     fn validate(&self) -> Result<(), ModelError> {
         check_size(self.instruments.len(), MAX_INSTRUMENTS, "instruments")?;
         check_size(self.patterns.len(), MAX_PATTERNS, "patterns")?;

@@ -47,6 +47,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Swing, loops, seeking, the play head and the length in seconds follow it exactly.
 - Tempo track above the arrangement: click to add a point, drag to move it.
 - MCP tool `song_set_tempo`; `soundbit info` lists the tempo points.
+- Volume curves for tracks (ADR 0015): points in percent of the track volume with straight lines in
+  between. They also shape notes that already sound, dry and in the reverb.
+- Curve button in the track header: click in the track to add a point, drag to move it.
+- MCP tool `track_set_volume_curve`.
 
 ### Changed
 

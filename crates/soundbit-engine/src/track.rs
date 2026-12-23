@@ -1,5 +1,6 @@
 //! Per-track playback: triggering events and managing the voice pool.
 
+use crate::curve::CurvePlayer;
 use crate::patch::Patch;
 use crate::schedule::TrackPlan;
 use crate::voice::{Voice, VoiceFrame};
@@ -33,6 +34,7 @@ pub(crate) struct TrackPlayer {
     /// Samples played so far. Unlike the position in the song it never jumps back, so it tells
     /// which note is older even across a loop.
     clock: u64,
+    curve: CurvePlayer,
 }
 
 impl TrackPlayer {
@@ -41,6 +43,7 @@ impl TrackPlayer {
             voices: vec![Voice::default(); VOICES_PER_TRACK + FADING_VOICES],
             next_event: 0,
             clock: 0,
+            curve: CurvePlayer::default(),
         }
     }
 
@@ -49,6 +52,7 @@ impl TrackPlayer {
     /// Sounding notes keep playing.
     pub(crate) fn seek(&mut self, position: u64, plan: &TrackPlan) {
         self.next_event = plan.events.partition_point(|event| event.on < position);
+        self.curve.jump(position, &plan.curve);
     }
 
     // RT-SAFE
@@ -140,10 +144,11 @@ impl TrackPlayer {
             right += frame.right;
             send += frame.send;
         }
+        let gain = plan.gain * self.curve.level(now, &plan.curve, sample_rate);
         VoiceFrame {
-            left: left * plan.gain,
-            right: right * plan.gain,
-            send: send * plan.gain,
+            left: left * gain,
+            right: right * gain,
+            send: send * gain,
         }
     }
 

@@ -15,7 +15,7 @@ mod common;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use common::{held_song, pedal_song, shaped_song, showcase_song, tempo_song};
+use common::{curve_song, held_song, pedal_song, shaped_song, showcase_song, tempo_song};
 use soundbit_core::LoopRange;
 use soundbit_engine::{Engine, Schedule};
 
@@ -73,6 +73,7 @@ fn process_never_allocates() {
         held_song(),
         pedal_song(),
         tempo_song(),
+        curve_song(),
     ] {
         let schedule = Schedule::compile(&song, 48_000).expect("valid rate");
         let mut engine = Engine::new(schedule);

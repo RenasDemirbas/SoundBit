@@ -151,11 +151,19 @@ export interface Clip {
   pattern: number;
 }
 
+/** A level in percent of the track's volume, reached at a step of a bar. */
+export interface VolumePoint {
+  bar: number;
+  step: number;
+  percent: number;
+}
+
 export interface Track {
   id: number;
   name: string;
   muted: boolean;
   volume: number;
+  volume_curve: VolumePoint[];
   clips: Clip[];
 }
 
@@ -265,6 +273,7 @@ export type Action =
   | { kind: 'set_pedal'; pattern: number; spans: PedalSpan[] }
   | { kind: 'add_track'; name: string }
   | { kind: 'update_track'; id: number; name?: string; muted?: boolean; volume?: number }
+  | { kind: 'set_volume_curve'; track: number; points: VolumePoint[] }
   | { kind: 'remove_track'; id: number }
   | { kind: 'set_clip'; track: number; bar: number; pattern: number | null };
 

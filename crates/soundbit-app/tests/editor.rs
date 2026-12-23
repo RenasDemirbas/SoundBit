@@ -16,7 +16,7 @@ use soundbit_app::model::{
     Bpm, ChipProfile, DutyCycle, EnvelopeTime, FilterCutoff, FilterMode, Instrument, InstrumentId,
     Level, LoopRange, ModelError, Note, Pattern, PatternId, PedalSpan, Pitch, PitchSweep,
     ReverbSend, RoomSize, Scale, ScaleKind, Song, SongPosition, TempoChange, TempoPoint, TrackId,
-    TrackSettings, UnisonVoices, VibratoDepth, Voice, Volume,
+    TrackSettings, UnisonVoices, VibratoDepth, Voice, Volume, VolumePoint,
 };
 use soundbit_app::{Command, CommandError, Created, Editor, Origin, ProfilePolicy, Session};
 
@@ -222,6 +222,14 @@ fn every_command(lead: InstrumentId, pattern: PatternId, track: TrackId) -> Vec<
                 muted: Some(true),
                 ..Default::default()
             },
+        )
+        .into(),
+        TrackCommand::SetVolumeCurve(
+            track,
+            vec![VolumePoint {
+                at: SongPosition::new(1, 0),
+                percent: Level::new(30).expect("ok"),
+            }],
         )
         .into(),
         TrackCommand::PlaceClips {

@@ -98,6 +98,11 @@ impl StepClock {
         started.saturating_sub(1) as u64
     }
 
+    /// The sample at which `step` begins, ignoring swing.
+    pub(crate) fn straight_at(&self, step: u64) -> u64 {
+        self.step_start(step).0
+    }
+
     /// The sample at which `step` begins.
     pub(crate) fn sample_at(&self, step: u64) -> u64 {
         let (straight, swing_delay) = self.step_start(step);

@@ -100,7 +100,8 @@ impl Song {
     /// Returns [`ModelError::PatternDoesNotFit`] if a pattern has notes that start beyond the
     /// new bar length, [`ModelError::NoteTooLong`] if a held note lasts too many of the new bars,
     /// [`ModelError::PedalOutsideBar`] if the pedal goes down beyond the new length, and
-    /// [`ModelError::PositionOutsideBar`] if a tempo point lies beyond it.
+    /// [`ModelError::PositionOutsideBar`] if a tempo point or a point of a volume
+    /// curve lies beyond it.
     pub fn set_timing(&mut self, timing: TimeSettings) -> Result<TimeSettings, ModelError> {
         let steps_per_bar = timing.steps_per_bar();
         for (id, pattern) in self.patterns.iter() {
@@ -121,6 +122,11 @@ impl Song {
         }
         for point in &self.tempo_points {
             point.at.check(steps_per_bar)?;
+        }
+        for (_, track) in self.tracks.iter() {
+            for point in track.volume_curve() {
+                point.at.check(steps_per_bar)?;
+            }
         }
         Ok(std::mem::replace(&mut self.timing, timing))
     }

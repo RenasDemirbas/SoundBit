@@ -4,6 +4,7 @@ use soundbit_core::{InstrumentId, PlacedNote, Reverb, Song, Track, TrackId};
 use soundbit_dsp::ReverbParams;
 
 use crate::clock::StepClock;
+use crate::curve::Curve;
 use crate::error::{EngineError, check_sample_rate};
 use crate::held::HeldNotes;
 use crate::humanize::{self, NotePlace};
@@ -35,6 +36,8 @@ pub(crate) struct NoteEvent {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TrackPlan {
     pub(crate) gain: f32,
+    /// Multiplies `gain` over time.
+    pub(crate) curve: Curve,
     pub(crate) events: Vec<NoteEvent>,
     pub(crate) held: HeldNotes,
 }
@@ -216,6 +219,7 @@ impl Planner<'_> {
         if settings.muted {
             return TrackPlan {
                 gain: 0.0,
+                curve: Curve::default(),
                 events: Vec::new(),
                 held: HeldNotes::default(),
             };
@@ -229,9 +233,19 @@ impl Planner<'_> {
         events.sort_by_key(|event| event.on);
         TrackPlan {
             gain: f32::from(settings.volume.get()) / 100.0,
+            curve: self.plan_curve(track),
             held: HeldNotes::collect(&events),
             events,
         }
+    }
+
+    fn plan_curve(&self, track: &Track) -> Curve {
+        let steps_per_bar = self.song.timing().steps_per_bar();
+        Curve::new(track.volume_curve().iter().map(|point| {
+            let step = point.at.to_steps(steps_per_bar);
+            let level = f64::from(point.percent.get()) / 100.0;
+            (self.clock.straight_at(u64::from(step)), level)
+        }))
     }
 
     fn plan_note(&self, track: TrackId, placed: &PlacedNote) -> Option<NoteEvent> {

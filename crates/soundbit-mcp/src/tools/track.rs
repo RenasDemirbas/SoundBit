@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use soundbit_app::command::{TrackChanges, TrackCommand};
-use soundbit_app::model::{PatternId, TrackId, TrackSettings};
+use soundbit_app::model::{Level, PatternId, SongPosition, TrackId, TrackSettings, VolumePoint};
 use soundbit_app::{Command, Created, Outcome, Session};
 
 use super::{ToolResult, attempt, created, refuse};
@@ -40,6 +40,36 @@ pub(crate) struct TrackUpdateInput {
     volume: Option<u8>,
     /// Mute or unmute.
     muted: Option<bool>,
+}
+
+/// A place in the song at which a level is reached.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct VolumePointInput {
+    /// Bar, counted from 0. The bar after the last one is allowed, to end a fade there.
+    bar: u16,
+    /// Step within the bar, counted from 0. Defaults to 0.
+    #[serde(default)]
+    step: u16,
+    /// Level in percent of the track's volume, 0-100.
+    percent: u8,
+}
+
+/// The volume curve of a track.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct TrackVolumeCurveInput {
+    /// Track id.
+    id: u32,
+    /// All points, in any order. `[]` removes the curve.
+    points: Vec<VolumePointInput>,
+}
+
+impl VolumePointInput {
+    fn to_point(&self) -> Result<VolumePoint, String> {
+        Ok(VolumePoint {
+            at: SongPosition::new(self.bar, self.step),
+            percent: Level::new(self.percent).map_err(|error| error.to_string())?,
+        })
+    }
 }
 
 /// A track to remove.
@@ -147,6 +177,25 @@ impl SoundBitServer {
             volume: attempt!(optional(input.volume)),
         };
         self.apply(TrackCommand::Update(id, changes), show(id))
+    }
+
+    #[tool(
+        description = "Replaces a track's volume curve: points in percent of its volume with \
+                       straight lines in between. It also shapes notes that are already \
+                       sounding, so held strings can swell. Without points the volume is constant."
+    )]
+    fn track_set_volume_curve(
+        &self,
+        Parameters(input): Parameters<TrackVolumeCurveInput>,
+    ) -> ToolResult {
+        let id = TrackId::new(input.id);
+        let points = input.points.iter().enumerate().map(|(index, point)| {
+            point
+                .to_point()
+                .map_err(|error| format!("points[{index}]: {error}"))
+        });
+        let points = attempt!(points.collect::<Result<Vec<_>, _>>());
+        self.apply(TrackCommand::SetVolumeCurve(id, points), show(id))
     }
 
     #[tool(

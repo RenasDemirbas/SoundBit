@@ -11,6 +11,7 @@
   import TempoHead from './TempoHead.svelte';
   import TempoTrack from './TempoTrack.svelte';
   import TrackHeader from './TrackHeader.svelte';
+  import VolumeCurve from './VolumeCurve.svelte';
 
   /** Empty bars shown after the last clip, so there is room to extend the song. */
   const SPARE_BARS = 8;
@@ -18,6 +19,8 @@
 
   let canvas = $state<HTMLCanvasElement>();
   let hover = $state<Cell | null>(null);
+  /** The track whose volume curve the mouse edits. */
+  let curveTrack = $state<number | null>(null);
   let tempoPoint = $state<number | null>(null);
   const editorState = $derived(editor.state);
   const song = $derived(editorState?.song);
@@ -25,8 +28,8 @@
   const held = $derived(editorState?.held_notes ?? []);
   /** Bars in use, counting those in which only a held note sounds. */
   const usedBars = $derived(Math.max(editorState?.length_bars ?? 0, ...held.map((note) => Math.ceil(note.end))));
-  const lastTempoBar = $derived(song?.tempo_points.at(-1)?.bar ?? 0);
-  const bars = $derived(Math.max(usedBars + SPARE_BARS, lastTempoBar + 1, 16));
+  const pointBars = $derived([song?.tempo_points, ...tracks.map((track) => track.volume_curve)].map((points) => points?.at(-1)?.bar ?? 0));
+  const bars = $derived(Math.max(usedBars + SPARE_BARS, ...pointBars.map((bar) => bar + 1), 16));
   const grid = $derived(arrangementGrid(bars, tracks.length));
 
   const colorOf = (instrument: number): string =>
@@ -126,18 +129,36 @@
       {/if}
       <div class="heads">
         {#each tracks as track, index (track.id)}
-          <TrackHeader {track} channel={editorState?.channels[index] ?? null} color={trackColor(track)} />
+          <TrackHeader
+            {track}
+            channel={editorState?.channels[index] ?? null}
+            color={trackColor(track)}
+            editingCurve={curveTrack === track.id}
+            oncurve={() => (curveTrack = curveTrack === track.id ? null : track.id)}
+          />
         {:else}
           <p class="muted empty">Add a track to start arranging.</p>
         {/each}
       </div>
-      <canvas
-        bind:this={canvas}
-        onclick={onClick}
-        oncontextmenu={onContextMenu}
-        onmousemove={onMove}
-        onmouseleave={() => (hover = null)}
-      ></canvas>
+      <div class="lanes">
+        <canvas
+          bind:this={canvas}
+          onclick={onClick}
+          oncontextmenu={onContextMenu}
+          onmousemove={onMove}
+          onmouseleave={() => (hover = null)}
+        ></canvas>
+        {#each tracks as track, row (track.id)}
+          <VolumeCurve
+            {track}
+            {row}
+            {bars}
+            stepsPerBar={editorState?.steps_per_bar ?? 16}
+            stepsPerBeat={song?.timing.steps_per_beat ?? 4}
+            editing={curveTrack === track.id}
+          />
+        {/each}
+      </div>
     </div>
   </div>
 </section>
@@ -190,6 +211,10 @@
     left: 0;
     z-index: 2;
     background: var(--panel);
+  }
+
+  .lanes {
+    position: relative;
   }
 
   canvas {

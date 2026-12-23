@@ -89,6 +89,7 @@ pub(crate) fn track_view(song: &Song, id: TrackId) -> Value {
         "channel": channel,
         "muted": settings.muted,
         "volume": settings.volume.get(),
+        "volume_curve": track.volume_curve(),
         "clips": track.clips().map(|(bar, pattern)| json!({"bar": bar, "pattern_id": pattern.get()})).collect::<Vec<_>>(),
     })
 }

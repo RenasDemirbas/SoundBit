@@ -11,7 +11,7 @@ use soundbit_app::command::{
 };
 use soundbit_app::model::{
     ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, PedalSpan,
-    PitchClass, Scale, ScaleKind, Song, TempoPoint, TrackId, TrackSettings, Voice,
+    PitchClass, Scale, ScaleKind, Song, TempoPoint, TrackId, TrackSettings, Voice, VolumePoint,
 };
 
 use instrument::InstrumentUpdate;
@@ -67,6 +67,11 @@ pub(crate) enum Action {
         name: String,
     },
     UpdateTrack(TrackUpdate),
+    /// Replaces the points of a track's volume curve.
+    SetVolumeCurve {
+        track: u32,
+        points: Vec<VolumePoint>,
+    },
     RemoveTrack {
         id: u32,
     },
@@ -162,6 +167,9 @@ impl Action {
             }
             Self::AddTrack { name } => TrackCommand::Add(TrackSettings::new(name)).into(),
             Self::UpdateTrack(update) => update.into_command()?,
+            Self::SetVolumeCurve { track, points } => {
+                TrackCommand::SetVolumeCurve(TrackId::new(track), points).into()
+            }
             Self::RemoveTrack { id } => TrackCommand::Remove(TrackId::new(id)).into(),
             Self::SetClip {
                 track,
@@ -301,6 +309,15 @@ mod tests {
         let action: Action = serde_json::from_str(json).expect("valid action");
         assert!(action.into_command(&Song::new("t")).is_ok());
         assert!(serde_json::from_str::<Action>(&json.replace("90", "900")).is_err());
+    }
+
+    #[test]
+    fn volume_curves_deserialize() {
+        let json = r#"{"kind": "set_volume_curve", "track": 1,
+            "points": [{"bar": 2, "step": 4, "percent": 90}]}"#;
+        let action: Action = serde_json::from_str(json).expect("valid action");
+        assert!(action.into_command(&Song::new("t")).is_ok());
+        assert!(serde_json::from_str::<Action>(&json.replace("90", "101")).is_err());
     }
 
     #[test]

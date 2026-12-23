@@ -30,7 +30,7 @@ mod song;
 mod tempo;
 mod timing;
 
-pub use arrangement::{LoopRange, Track, TrackSettings};
+pub use arrangement::{LoopRange, Track, TrackSettings, VolumePoint};
 pub use chip::{Channel, ChipProfile, ProfileViolation};
 pub use collection::Removed;
 pub use error::ModelError;

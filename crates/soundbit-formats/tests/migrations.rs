@@ -7,8 +7,8 @@
 )]
 
 use soundbit_core::{
-    Bpm, Filter, Instrument, PedalSpan, PitchEnvelope, Reverb, ReverbSend, SongPosition,
-    TempoChange, TempoPoint, Unison, Vibrato,
+    Bpm, Filter, Instrument, Level, PedalSpan, PitchEnvelope, Reverb, ReverbSend, SongPosition,
+    TempoChange, TempoPoint, Unison, Vibrato, VolumePoint,
 };
 use soundbit_formats::{FORMAT_VERSION, from_project_json, to_project_json};
 
@@ -54,7 +54,7 @@ fn version_2_keeps_its_shaping() {
 }
 
 #[test]
-fn version_3_loads_without_a_pedal_or_tempo_points() {
+fn version_3_loads_with_everything_new_turned_off() {
     let song = from_project_json(V3).expect("version 3 loads");
     let ringing: Vec<_> = song.instruments().map(|(_, i)| i.let_ring).collect();
     assert_eq!(ringing, [false, true]);
@@ -63,7 +63,8 @@ fn version_3_loads_without_a_pedal_or_tempo_points() {
         song.patterns()
             .all(|(_, pattern)| pattern.pedal().is_empty())
     );
-    for (track, _) in song.tracks() {
+    for (track, settings) in song.tracks() {
+        assert!(settings.volume_curve().is_empty());
         assert!(song.placed_notes(track).iter().all(|n| n.release == n.end));
     }
     let text = to_project_json(&song).expect("serializes");
@@ -111,4 +112,18 @@ fn tempo_points_survive_a_round_trip() {
     let outside = text.replace("\"step\": 8", "\"step\": 16");
     assert_ne!(outside, text);
     assert!(from_project_json(&outside).is_err());
+}
+
+#[test]
+fn volume_curves_survive_a_round_trip() {
+    let mut song = from_project_json(V3).expect("version 3 loads");
+    let track = song.tracks().next().expect("has tracks").0;
+    let points = [(0, 0, 40), (1, 8, 100)].map(|(bar, step, percent)| VolumePoint {
+        at: SongPosition::new(bar, step),
+        percent: Level::new(percent).expect("in range"),
+    });
+    song.set_volume_curve(track, points.to_vec())
+        .expect("valid");
+    let text = to_project_json(&song).expect("serializes");
+    assert_eq!(from_project_json(&text).expect("reloads"), song);
 }
