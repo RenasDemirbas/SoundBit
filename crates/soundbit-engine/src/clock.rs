@@ -33,9 +33,14 @@ impl StepClock {
         sample * self.steps_per_minute / self.samples_per_minute
     }
 
+    /// The sample at which `step` begins, ignoring swing.
+    pub(crate) fn straight_at(&self, step: u64) -> u64 {
+        step * self.samples_per_minute / self.steps_per_minute
+    }
+
     /// The sample at which `step` begins.
     pub(crate) fn sample_at(&self, step: u64) -> u64 {
-        let straight = step * self.samples_per_minute / self.steps_per_minute;
+        let straight = self.straight_at(step);
         if step % 2 == 1 {
             straight + self.swing_delay
         } else {

@@ -4,6 +4,7 @@ use soundbit_core::{InstrumentId, Song, Track};
 use soundbit_dsp::ReverbParams;
 
 use crate::clock::StepClock;
+use crate::curve::Curve;
 use crate::error::{EngineError, check_sample_rate};
 use crate::patch::Patch;
 
@@ -26,6 +27,8 @@ pub(crate) struct NoteEvent {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TrackPlan {
     pub(crate) gain: f32,
+    /// Multiplies `gain` over time.
+    pub(crate) curve: Curve,
     pub(crate) events: Vec<NoteEvent>,
 }
 
@@ -163,6 +166,7 @@ fn plan_track(
     if settings.muted {
         return TrackPlan {
             gain: 0.0,
+            curve: Curve::default(),
             events: Vec::new(),
         };
     }
@@ -196,6 +200,11 @@ fn plan_track(
     events.sort_by_key(|event| event.on);
     TrackPlan {
         gain: f32::from(settings.volume.get()) / 100.0,
+        curve: Curve::new(track.volume_curve().iter().map(|point| {
+            let step = point.at.to_steps(song.timing().steps_per_bar());
+            let level = f64::from(point.percent.get()) / 100.0;
+            (clock.straight_at(u64::from(step)), level)
+        })),
         events,
     }
 }

@@ -13,6 +13,7 @@
 )]
 
 mod clock;
+mod curve;
 mod engine;
 mod error;
 mod meter;

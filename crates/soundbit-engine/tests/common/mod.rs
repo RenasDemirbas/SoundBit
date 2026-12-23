@@ -11,10 +11,10 @@
 
 use soundbit_core::{
     Bpm, DutyCycle, EnvelopeTime, Filter, FilterCutoff, FilterEnvelopeDepth, FilterMode,
-    FilterResonance, FmMultiple, FmOperator, FmTotalLevel, FmVoice, Instrument, NoiseMode, Note,
-    Pattern, PitchEnvelope, PitchSweep, Reverb, ReverbSend, RoomSize, Song, Swing, TimeSettings,
-    TrackSettings, Unison, UnisonDetune, UnisonVoices, Vibrato, VibratoDepth, VibratoRate, Voice,
-    Wavetable,
+    FilterResonance, FmMultiple, FmOperator, FmTotalLevel, FmVoice, Instrument, Level, NoiseMode,
+    Note, Pattern, PitchEnvelope, PitchSweep, Reverb, ReverbSend, RoomSize, Song, SongPosition,
+    Swing, TimeSettings, TrackSettings, Unison, UnisonDetune, UnisonVoices, Vibrato, VibratoDepth,
+    VibratoRate, Voice, VolumePoint, Wavetable,
 };
 
 fn note(name: &str, start: u16, length: u16) -> Note {
@@ -182,6 +182,24 @@ pub(crate) fn shaped_song() -> Song {
     };
     bell.reverb_send = send(100);
     add_instrument_part(&mut song, bell, &[note("C6", 4, 2), note("G5", 12, 2)]);
+    song
+}
+
+/// The shaped song with a swell on its first track and a fade on its second.
+pub(crate) fn curve_song() -> Song {
+    let mut song = shaped_song();
+    let point = |bar, step, percent| VolumePoint {
+        at: SongPosition::new(bar, step),
+        percent: Level::new(percent).expect("in range"),
+    };
+    let curves = [
+        vec![point(0, 0, 10), point(0, 13, 100), point(1, 1, 35)],
+        vec![point(0, 6, 100), point(1, 0, 0)],
+    ];
+    let tracks: Vec<_> = song.tracks().map(|(id, _)| id).collect();
+    for (track, curve) in tracks.into_iter().zip(curves) {
+        song.set_volume_curve(track, curve).expect("valid points");
+    }
     song
 }
 
