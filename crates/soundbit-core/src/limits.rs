@@ -15,5 +15,8 @@ pub const MAX_TRACKS: usize = 16;
 /// Maximum number of notes in one pattern.
 pub const MAX_NOTES_PER_PATTERN: usize = 512;
 
+/// Maximum number of points in the volume curve of a track.
+pub const MAX_VOLUME_POINTS: usize = 256;
+
 /// Maximum arrangement length in bars.
 pub const MAX_BARS: u16 = 512;

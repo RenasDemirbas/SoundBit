@@ -92,7 +92,7 @@ impl Song {
     /// # Errors
     ///
     /// Returns [`ModelError::PatternDoesNotFit`] if a pattern has notes beyond the new bar
-    /// length.
+    /// length, and [`ModelError::PositionOutsideBar`] if a point of a volume curve lies beyond it.
     pub fn set_timing(&mut self, timing: TimeSettings) -> Result<TimeSettings, ModelError> {
         let steps_per_bar = timing.steps_per_bar();
         if let Some((pattern, needed)) = self
@@ -106,6 +106,11 @@ impl Song {
                 needed,
                 steps_per_bar,
             });
+        }
+        for (_, track) in self.tracks.iter() {
+            for point in track.volume_curve() {
+                point.at.check(steps_per_bar)?;
+            }
         }
         Ok(std::mem::replace(&mut self.timing, timing))
     }

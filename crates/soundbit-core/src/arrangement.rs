@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::limits::MAX_BARS;
-use crate::{ModelError, PatternId, Volume};
+use crate::{Level, ModelError, PatternId, SongPosition, Volume};
 
 /// User-editable properties of a track.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -31,6 +31,16 @@ impl TrackSettings {
     }
 }
 
+/// A point of a track's volume curve.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct VolumePoint {
+    /// Where the level is reached.
+    #[serde(flatten)]
+    pub at: SongPosition,
+    /// Level in percent of the track's volume.
+    pub percent: Level,
+}
+
 /// A lane of the arrangement. Each bar holds at most one pattern (a clip).
 ///
 /// A track's position in the song decides which chip-profile channel it plays on.
@@ -38,6 +48,8 @@ impl TrackSettings {
 pub struct Track {
     #[serde(flatten)]
     settings: TrackSettings,
+    #[serde(default)]
+    pub(crate) volume_curve: Vec<VolumePoint>,
     #[serde(default, with = "clip_list")]
     clips: BTreeMap<u16, PatternId>,
 }
@@ -46,6 +58,7 @@ impl Track {
     pub(crate) fn new(settings: TrackSettings) -> Self {
         Self {
             settings,
+            volume_curve: Vec::new(),
             clips: BTreeMap::new(),
         }
     }
@@ -53,6 +66,13 @@ impl Track {
     /// The track's settings.
     pub fn settings(&self) -> &TrackSettings {
         &self.settings
+    }
+
+    /// How the volume changes over time, sorted by position. The level moves evenly from point to
+    /// point, and stays the same before the first and after the last one. Without points it is
+    /// 100 % throughout.
+    pub fn volume_curve(&self) -> &[VolumePoint] {
+        &self.volume_curve
     }
 
     /// Placed patterns as `(bar, pattern)`, in bar order.
