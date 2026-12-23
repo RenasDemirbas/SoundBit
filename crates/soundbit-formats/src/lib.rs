@@ -14,4 +14,4 @@ mod wav;
 pub use error::FormatError;
 pub use preset::{PRESET_FORMAT_VERSION, Preset, parse_presets};
 pub use project::{FORMAT_VERSION, PROJECT_EXTENSION, from_project_json, to_project_json};
-pub use wav::write_wav;
+pub use wav::{SampleFormat, WavOptions, write_wav};

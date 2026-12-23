@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 
 use soundbit_core::Song;
 use soundbit_engine::{CHANNELS, LoopPoints, RenderOptions, render};
-use soundbit_formats::{FormatError, from_project_json, to_project_json, write_wav};
+use soundbit_formats::{
+    FormatError, SampleFormat, WavOptions, from_project_json, to_project_json, write_wav,
+};
 
 use crate::{AppError, Editor};
 
@@ -149,9 +151,12 @@ impl Session {
         write_wav(
             BufWriter::new(file),
             &rendered.samples,
-            CHANNELS,
-            rendered.sample_rate,
-            loop_frames,
+            &WavOptions {
+                channels: CHANNELS,
+                sample_rate: rendered.sample_rate,
+                format: SampleFormat::Pcm16,
+                loop_frames,
+            },
         )
         .map_err(|source| format_error(path, source))?;
         Ok(ExportReport {
