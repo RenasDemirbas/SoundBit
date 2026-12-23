@@ -1,5 +1,7 @@
 //! Pattern and note commands.
 
+use std::num::NonZeroU16;
+
 use soundbit_core::{InstrumentId, ModelError, Note, Pattern, PatternId, Pitch, Song};
 
 use crate::CommandError;
@@ -36,6 +38,9 @@ pub enum PatternCommand {
     AddNotes(PatternId, Vec<Note>),
     /// Remove notes from a pattern. Fails if one of them does not exist.
     RemoveNotes(PatternId, Vec<NoteKey>),
+    /// Change how long a note lasts, also beyond the end of the bar. Fails if there is no such
+    /// note or if it would reach into the next one of the same pitch.
+    ResizeNote(PatternId, NoteKey, NonZeroU16),
     /// Move every note of a pattern by a number of semitones.
     Transpose(PatternId, i32),
     /// Copy a pattern under a new id.
@@ -57,6 +62,7 @@ impl PatternCommand {
             Self::SetNotes(id, _) => format!("Write notes of {id}"),
             Self::AddNotes(id, notes) => format!("Add {} note(s) to {id}", notes.len()),
             Self::RemoveNotes(id, keys) => format!("Remove {} note(s) from {id}", keys.len()),
+            Self::ResizeNote(id, key, _) => format!("Change length of {} in {id}", key.pitch),
             Self::Transpose(id, semitones) => format!("Transpose {id} by {semitones:+} semitones"),
             Self::Duplicate { source, .. } => format!("Duplicate {source}"),
             Self::Remove(id) => format!("Remove {id}"),
@@ -91,6 +97,9 @@ impl PatternCommand {
             Self::RemoveNotes(id, keys) => {
                 Edit::ReplacePattern(id, without_notes(song, id, &keys)?)
             }
+            Self::ResizeNote(id, key, length) => {
+                Edit::ReplacePattern(id, with_resized_note(song, id, key, length)?)
+            }
             Self::Transpose(id, semitones) => {
                 Edit::ReplacePattern(id, transposed(song, id, semitones)?)
             }
@@ -115,14 +124,31 @@ fn without_notes(song: &Song, id: PatternId, keys: &[NoteKey]) -> Result<Pattern
     let mut pattern = current(song, id)?;
     for key in keys {
         if pattern.remove_note(key.start, key.pitch).is_none() {
-            return Err(CommandError::NoteNotFound {
-                pattern: id,
-                start: key.start,
-                pitch: key.pitch,
-            });
+            return Err(not_found(id, *key));
         }
     }
     Ok(pattern)
+}
+
+fn with_resized_note(
+    song: &Song,
+    id: PatternId,
+    key: NoteKey,
+    length: NonZeroU16,
+) -> Result<Pattern, CommandError> {
+    let mut pattern = current(song, id)?;
+    match pattern.resize_note(key.start, key.pitch, length)? {
+        Some(_) => Ok(pattern),
+        None => Err(not_found(id, key)),
+    }
+}
+
+fn not_found(pattern: PatternId, key: NoteKey) -> CommandError {
+    CommandError::NoteNotFound {
+        pattern,
+        start: key.start,
+        pitch: key.pitch,
+    }
 }
 
 fn transposed(song: &Song, id: PatternId, semitones: i32) -> Result<Pattern, ModelError> {

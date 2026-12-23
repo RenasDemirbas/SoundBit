@@ -5,6 +5,8 @@
     reason = "tests panic on unexpected errors by design"
 )]
 
+use std::num::NonZeroU16;
+
 use soundbit_app::command::{
     EnvelopeChanges, FilterChanges, InstrumentChanges, InstrumentCommand, MetaChanges, NoteKey,
     PatternChanges, PatternCommand, PitchEnvelopeChanges, ReverbChanges, SongCommand,
@@ -183,6 +185,15 @@ fn every_command(lead: InstrumentId, pattern: PatternId, track: TrackId) -> Vec<
             }],
         )
         .into(),
+        PatternCommand::ResizeNote(
+            pattern,
+            NoteKey {
+                start: 8,
+                pitch: pitch("G4"),
+            },
+            NonZeroU16::new(24).expect("not zero"),
+        )
+        .into(),
         PatternCommand::Transpose(pattern, 12).into(),
         PatternCommand::Update(
             pattern,
@@ -321,6 +332,19 @@ fn errors_explain_what_is_wrong() {
         missing.to_string(),
         "pattern 1 has no note C4 starting at step 9"
     );
+
+    let resize = editor.execute(
+        PatternCommand::ResizeNote(
+            pattern,
+            NoteKey {
+                start: 9,
+                pitch: pitch("C4"),
+            },
+            NonZeroU16::MIN,
+        ),
+        Origin::User,
+    );
+    assert!(matches!(resize, Err(CommandError::NoteNotFound { .. })));
 
     let too_high = editor.execute(PatternCommand::Transpose(pattern, 100), Origin::Agent);
     assert!(matches!(
