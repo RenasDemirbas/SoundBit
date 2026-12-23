@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use soundbit_app::model::limits::{
-    MAX_BARS, MAX_INSTRUMENTS, MAX_NOTES_PER_PATTERN, MAX_PATTERNS, MAX_TRACKS,
+    MAX_BARS, MAX_HOLD_BARS, MAX_INSTRUMENTS, MAX_NOTES_PER_PATTERN, MAX_PATTERNS, MAX_TRACKS,
 };
 use soundbit_app::model::{ChipProfile, ScaleKind};
 
@@ -20,7 +20,10 @@ instruments (orchestral strings, brass, choir, timpani, drum kit, chip leads, FM
 instrument_add_preset adds one in a single call.
 - A pattern is exactly ONE BAR of notes for one instrument. Steps are numbered from 0; a bar has \
 steps_per_bar steps (default 16 = sixteenth notes in 4/4). Notes are written as names with an \
-octave: C4 is middle C, F#3, Bb5. Length is in steps.
+octave: C4 is middle C, F#3, Bb5. Length is in steps. Every note starts in the bar, but it may \
+be held past the end for up to 16 bars: length 32 from step 0 lasts two bars without a new \
+attack. The next bars of the track play along, and the note ends early where the same pitch \
+starts again. Use it to tie flutes, strings and pads over bar lines.
 - Tracks are lanes. Placing a pattern on a track at a bar creates a clip; each bar of a track \
 holds at most one pattern. Reuse patterns across bars for repetition.
 - An optional chip profile (nes, game_boy, c64, genesis) limits tracks, voices per track and \
@@ -37,7 +40,8 @@ pub(crate) fn reference() -> Value {
     json!({
         "notes": {
             "format": "Letter A-G, optional # or b, octave number: C4 (middle C, MIDI 60), F#3, Bb5. Range C-1 to G9.",
-            "timing": "start and length are in steps; a bar has steps_per_bar steps (steps_per_beat x beats_per_bar).",
+            "timing": "start and length are in steps; a bar has steps_per_bar steps (steps_per_beat x beats_per_bar). start must be inside the bar; start + length may go past it.",
+            "held_notes": "A note held past its bar keeps its envelope and vibrato running, plays along with the next clips of its track, and ends where the same pitch starts again on the track, at the loop end, or at its written length. Rests in the next bars do not stop it.",
             "velocity": "1-127, default 100.",
         },
         "voices": {
@@ -73,6 +77,7 @@ pub(crate) fn reference() -> Value {
             "tracks": MAX_TRACKS,
             "notes_per_pattern": MAX_NOTES_PER_PATTERN,
             "bars": MAX_BARS,
+            "bars_a_note_can_be_held": MAX_HOLD_BARS,
             "bpm": "20-400",
             "steps_per_beat": "1-16",
             "beats_per_bar": "1-16",
