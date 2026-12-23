@@ -83,12 +83,14 @@
 
   async function onPointerUp(): Promise<void> {
     if (!drag) return;
+    const ended = drag;
     const { note, length } = drag;
     lengthChanged = length !== note.length;
     if (lengthChanged) {
       await editor.act({ kind: 'resize_note', pattern: drag.pattern.id, start: note.start, pitch: note.pitch, length });
     }
-    drag = null;
+    // The next drag may have begun while this one was saved.
+    if (drag === ended) drag = null;
   }
 
   function onClick(event: MouseEvent): void {
