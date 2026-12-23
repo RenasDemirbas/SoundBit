@@ -105,7 +105,7 @@
     background: var(--panel);
   }
 
-  .pedal.unused {
+  .pedal.unused > * {
     opacity: 0.45;
   }
 
