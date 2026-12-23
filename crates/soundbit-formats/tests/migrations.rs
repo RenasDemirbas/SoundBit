@@ -10,6 +10,7 @@ use soundbit_core::{Filter, Instrument, PitchEnvelope, Reverb, ReverbSend, Uniso
 use soundbit_formats::{FORMAT_VERSION, from_project_json, to_project_json};
 
 const V1: &str = include_str!("fixtures/v1-two-voices.sbproj");
+const V2: &str = include_str!("fixtures/v2-full-bars.sbproj");
 
 fn has_no_sound_shaping(instrument: &Instrument) -> bool {
     instrument.pitch_envelope == PitchEnvelope::default()
@@ -34,4 +35,36 @@ fn version_1_is_saved_as_the_current_version() {
     let text = to_project_json(&song).expect("serializes");
     assert!(text.contains(&format!("\"format_version\": {FORMAT_VERSION}")));
     assert_eq!(from_project_json(&text).expect("reloads"), song);
+}
+
+#[test]
+fn version_2_loads_with_every_note_inside_its_bar() {
+    let song = from_project_json(V2).expect("version 2 loads");
+    let track = song.tracks().next().expect("one track").0;
+    let notes = song.placed_notes(track);
+    let spans: Vec<_> = notes.iter().map(|n| (n.start, n.end, n.held)).collect();
+    assert_eq!(
+        spans,
+        [
+            (0, 16, false),
+            (8, 16, false),
+            (16, 32, false),
+            (24, 32, false)
+        ]
+    );
+    let text = to_project_json(&song).expect("serializes");
+    assert!(text.contains(&format!("\"format_version\": {FORMAT_VERSION}")));
+    assert_eq!(from_project_json(&text).expect("reloads"), song);
+}
+
+#[test]
+fn held_notes_survive_a_round_trip() {
+    let text = V2
+        .replace("\"format_version\": 2", "\"format_version\": 3")
+        .replace("\"length\": 8", "\"length\": 40");
+    let song = from_project_json(&text).expect("version 3 loads");
+    let track = song.tracks().next().expect("one track").0;
+    assert!(song.placed_notes(track)[3].held);
+    let saved = to_project_json(&song).expect("serializes");
+    assert_eq!(from_project_json(&saved).expect("reloads"), song);
 }

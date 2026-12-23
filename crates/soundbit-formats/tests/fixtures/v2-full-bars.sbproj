@@ -1,0 +1,90 @@
+{
+  "format": "soundbit-project",
+  "format_version": 2,
+  "song": {
+    "meta": {
+      "title": "Full Bars",
+      "author": "SoundBit contributors",
+      "description": "Format 2 fixture."
+    },
+    "timing": {
+      "bpm": 128,
+      "steps_per_beat": 4,
+      "beats_per_bar": 4,
+      "swing": 0
+    },
+    "scale": {
+      "root": 0,
+      "kind": "major"
+    },
+    "chip_profile": "free",
+    "instruments": [
+      {
+        "id": 1,
+        "name": "Lead",
+        "voice": {
+          "type": "pulse",
+          "duty": "quarter"
+        },
+        "envelope": {
+          "attack": 2,
+          "decay": 120,
+          "sustain": 70,
+          "release": 80
+        },
+        "volume": 80,
+        "pan": 0,
+        "vibrato": {
+          "depth": 15,
+          "rate": 55,
+          "delay": 200
+        },
+        "reverb_send": 30
+      }
+    ],
+    "patterns": [
+      {
+        "id": 1,
+        "name": "Riff",
+        "instrument": 1,
+        "notes": [
+          {
+            "pitch": 60,
+            "start": 0,
+            "length": 16,
+            "velocity": 100
+          },
+          {
+            "pitch": 67,
+            "start": 8,
+            "length": 8,
+            "velocity": 90
+          }
+        ]
+      }
+    ],
+    "tracks": [
+      {
+        "id": 1,
+        "name": "Lead",
+        "muted": false,
+        "volume": 80,
+        "clips": [
+          {
+            "bar": 0,
+            "pattern": 1
+          },
+          {
+            "bar": 1,
+            "pattern": 1
+          }
+        ]
+      }
+    ],
+    "loop_range": null,
+    "reverb": {
+      "size": 50,
+      "damping": 50
+    }
+  }
+}
