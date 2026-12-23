@@ -4,21 +4,42 @@ use crate::patch::Patch;
 use crate::schedule::TrackPlan;
 use crate::voice::{Voice, VoiceFrame};
 
-/// Notes a single track can sound at once. When all are busy, the oldest note is cut.
+/// Notes a single track can sound at once. When all are busy, the quietest ringing note fades
+/// out; if none rings, the oldest note is cut.
 pub(crate) const VOICES_PER_TRACK: usize = 8;
 
-/// Playback state of one track. Holds a fixed voice pool, so playing never allocates.
+/// Extra voices for ringing notes that are fading out to make room.
+const FADING_VOICES: usize = 4;
+
+/// Time in which a ringing note makes room for another one, in seconds. Short enough to go
+/// unnoticed under the new note, long enough not to click.
+const FADE_SECONDS: f64 = 0.015;
+
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "a few thousand samples fit an f32"
+)]
+fn fade_samples(sample_rate: f64) -> f32 {
+    (FADE_SECONDS * sample_rate) as f32
+}
+
+/// Playback state of one track. Holds a voice pool of fixed size, so playing never allocates.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TrackPlayer {
-    voices: [Voice; VOICES_PER_TRACK],
+    /// Allocated once, up front.
+    voices: Vec<Voice>,
     next_event: usize,
+    /// Samples played so far. Unlike the position in the song it never jumps back, so it tells
+    /// which note is older even across a loop.
+    clock: u64,
 }
 
 impl TrackPlayer {
     pub(crate) fn new() -> Self {
         Self {
-            voices: [Voice::default(); VOICES_PER_TRACK],
+            voices: vec![Voice::default(); VOICES_PER_TRACK + FADING_VOICES],
             next_event: 0,
+            clock: 0,
         }
     }
 
@@ -38,9 +59,19 @@ impl TrackPlayer {
     }
 
     // RT-SAFE
+    /// Releases every sounding note at `now` except those that ring on by themselves, for the
+    /// jump back at the end of a loop.
+    pub(crate) fn release_held(&mut self, now: u64) {
+        for voice in self.voices.iter_mut().filter(|voice| !voice.rings()) {
+            voice.release_by(now);
+        }
+    }
+
+    // RT-SAFE
     /// Silences every voice immediately and forgets the event position.
     pub(crate) fn reset(&mut self) {
-        *self = Self::new();
+        self.voices.iter_mut().for_each(Voice::stop);
+        self.next_event = 0;
     }
 
     /// Whether every event has been played and every voice has finished.
@@ -62,10 +93,17 @@ impl TrackPlayer {
                 break;
             }
             if let Some(patch) = patches.get(event.patch) {
-                self.free_voice().start(patch, event, sample_rate);
+                let fade = fade_samples(sample_rate);
+                let clock = self.clock;
+                if patch.rings {
+                    self.damp(event.pitch, fade);
+                }
+                self.free_voice(fade)
+                    .start(patch, event, sample_rate, clock);
             }
             self.next_event += 1;
         }
+        self.clock += 1;
 
         let (mut left, mut right, mut send) = (0.0, 0.0, 0.0);
         for voice in &mut self.voices {
@@ -81,20 +119,68 @@ impl TrackPlayer {
         }
     }
 
-    /// An idle voice, or the one that started first if all are busy.
-    fn free_voice(&mut self) -> &mut Voice {
+    // RT-SAFE
+    /// Stops notes still ringing at `pitch`: striking a string again ends its old sound.
+    fn damp(&mut self, pitch: u8, fade: f32) {
+        for voice in &mut self.voices {
+            if voice.is_active() && voice.rings() && voice.pitch_key() == pitch {
+                voice.fade_out(fade);
+            }
+        }
+    }
+
+    // RT-SAFE
+    /// A voice for a new note. If all are busy, the quietest ringing note fades out, or the
+    /// oldest one is cut if none rings.
+    fn free_voice(&mut self, fade: f32) -> &mut Voice {
+        let sounding = |voice: &Voice| voice.is_active() && !voice.is_fading();
+        let busy = self.voices.iter().filter(|voice| sounding(voice)).count();
+        if busy >= VOICES_PER_TRACK {
+            match self.quietest(|voice| sounding(voice) && voice.rings()) {
+                Some(index) => self.voices[index].fade_out(fade),
+                None => return self.oldest(),
+            }
+        }
         let index = self
             .voices
             .iter()
             .position(|voice| !voice.is_active())
-            .or_else(|| {
-                self.voices
-                    .iter()
-                    .enumerate()
-                    .min_by_key(|(_, voice)| voice.started_at())
-                    .map(|(index, _)| index)
-            })
+            .or_else(|| self.quietest(Voice::is_fading))
             .unwrap_or(0);
         &mut self.voices[index]
+    }
+
+    /// The quietest of the voices that `eligible` accepts.
+    fn quietest(&self, eligible: impl Fn(&Voice) -> bool) -> Option<usize> {
+        self.voices
+            .iter()
+            .enumerate()
+            .filter(|(_, voice)| eligible(voice))
+            .min_by(|(_, a), (_, b)| a.power().total_cmp(&b.power()))
+            .map(|(index, _)| index)
+    }
+
+    /// The sounding note that started first.
+    fn oldest(&mut self) -> &mut Voice {
+        let index = self
+            .voices
+            .iter()
+            .enumerate()
+            .filter(|(_, voice)| voice.is_active() && !voice.is_fading())
+            .min_by_key(|(_, voice)| voice.started_at())
+            .map_or(0, |(index, _)| index);
+        &mut self.voices[index]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn voices_stay_small_enough_to_preallocate() {
+        let pool = size_of::<Voice>() * (VOICES_PER_TRACK + FADING_VOICES);
+        println!("{} bytes per voice, {pool} per track", size_of::<Voice>());
+        assert!(pool <= 80 * 1024, "{pool} bytes per track");
     }
 }

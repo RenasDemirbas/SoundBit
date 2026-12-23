@@ -10,12 +10,20 @@ use crate::schedule::Schedule;
 /// Frames rendered per engine call; matches a typical real-time buffer size.
 const BLOCK_FRAMES: usize = 512;
 
+/// Longest tail of a song with ringing notes. Low strings need far longer to die away than a
+/// release; what is left after this time is faded out.
+const RINGING_TAIL_SECONDS: u32 = 20;
+
+/// Length of that fade.
+const FADE_SECONDS: u32 = 2;
+
 /// Settings for [`render`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RenderOptions {
     /// Output sample rate in hertz.
     pub sample_rate: u32,
-    /// Longest time notes may keep releasing after the arrangement ends.
+    /// Longest time notes may keep releasing after the arrangement ends. Songs with ringing
+    /// notes (`let_ring`) get at least 20 seconds and end with a fade if they need more.
     pub max_tail_seconds: u32,
 }
 
@@ -77,8 +85,13 @@ impl Rendered {
 /// Returns [`EngineError::InvalidSampleRate`] for unsupported sample rates.
 pub fn render(song: &Song, options: &RenderOptions) -> Result<Rendered, EngineError> {
     let schedule = Schedule::compile(song, options.sample_rate)?;
-    let limit = schedule.end_sample()
-        + u64::from(options.max_tail_seconds) * u64::from(options.sample_rate);
+    let rings = schedule.rings();
+    let tail_seconds = if rings {
+        options.max_tail_seconds.max(RINGING_TAIL_SECONDS)
+    } else {
+        options.max_tail_seconds
+    };
+    let limit = schedule.end_sample() + u64::from(tail_seconds) * u64::from(options.sample_rate);
     let mut engine = Engine::new(schedule);
     engine.enable_metering();
 
@@ -91,9 +104,26 @@ pub fn render(song: &Song, options: &RenderOptions) -> Result<Rendered, EngineEr
         engine.process(out);
         samples.extend_from_slice(out);
     }
+    if rings && !engine.is_finished() {
+        fade_out(&mut samples, options.sample_rate);
+    }
     Ok(Rendered {
         sample_rate: options.sample_rate,
         samples,
         tracks: engine.track_power(),
     })
+}
+
+/// Fades the last seconds of interleaved `samples` to silence.
+fn fade_out(samples: &mut [f32], sample_rate: u32) {
+    let length = (FADE_SECONDS * sample_rate) as usize * usize::from(CHANNELS);
+    let start = samples.len().saturating_sub(length);
+    let tail = &mut samples[start..];
+    let frames = tail.len() / usize::from(CHANNELS);
+    for (index, frame) in tail.chunks_exact_mut(usize::from(CHANNELS)).enumerate() {
+        let gain = (frames - 1 - index) as f32 / frames as f32;
+        for sample in frame {
+            *sample *= gain * gain;
+        }
+    }
 }

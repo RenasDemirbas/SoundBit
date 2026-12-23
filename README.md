@@ -42,7 +42,9 @@ writes appears in the editor as it happens, and every change can be undone.
 - **Sound shaping.** Pitch envelopes for kicks, toms and lasers; delayed vibrato; up to four
   detuned unison layers for strings and choirs; a resonant low-, high- and band-pass filter that
   can follow the envelope; and a shared reverb room with a send per instrument.
-- **32 presets.** Orchestral strings, brass, choir and timpani, a drum kit, chip leads and basses,
+- **Acoustic instruments.** Kalimba and nylon guitar as sums of decaying partials, without
+  samples; notes can ring past their end.
+- **34 presets.** Orchestral strings, brass, choir and timpani, a drum kit, chip leads and basses,
   FM keys and effects, stored as plain JSON in [`assets/presets`](assets/presets).
 - **Chip profiles.** Optionally keep a song within what an NES, Game Boy, Commodore 64 or
   Genesis could play: track count, voice types per channel and notes at once.

@@ -12,8 +12,8 @@ SoundBit composes 8-bit and 16-bit chiptune music. One song is open at a time; e
 you make is undoable (history_undo) and is shown to the user as an 'AI:' step.
 
 Song model:
-- Instruments define a sound: a voice (pulse, triangle, sawtooth, sine, noise, wavetable, fm) \
-plus envelope, volume and pan, and optional sound shaping: a pitch envelope (kicks, toms, \
+- Instruments define a sound: a voice (pulse, triangle, sawtooth, sine, noise, wavetable, fm, \
+modal) plus envelope, volume and pan, and optional sound shaping: a pitch envelope (kicks, toms, \
 timpani, lasers), vibrato, unison (detuned copies for strings and choirs), a resonant filter \
 and a reverb send into the song's shared reverb room. preset_list offers ready-made \
 instruments (orchestral strings, brass, choir, timpani, drum kit, chip leads, FM keys); \
@@ -54,6 +54,10 @@ pub(crate) fn reference() -> Value {
                     "operators": "up to 4 objects: multiple 0-15, detune -3..3, total_level 0-127 (0 loudest), attack_rate/decay_rate/sustain_rate 0-31, sustain_level 0-15, release_rate 0-15",
                 },
                 "use": "Sega Genesis style: basses, bells, brass. Ignores the instrument envelope.",
+            },
+            "modal": {
+                "params": {"model": "kalimba | guitar", "brightness": "0-100, 50 natural", "decay": "0-100, 50 natural, +25 doubles the ringing time", "strike": "0-100 finger noise", "body": "0-100 wooden body"},
+                "use": "Acoustic instruments that ring by themselves; velocity changes the timbre. Set let_ring for arpeggios and open strings. Uses only the envelope's release. Not available in chip profiles. Kalimba C4-C6, guitar E2-E5.",
             },
         },
         "envelope": "attack_ms, decay_ms, release_ms 0-10000; sustain_percent 0-100.",

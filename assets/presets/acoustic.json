@@ -1,0 +1,35 @@
+{
+  "format": "soundbit-presets",
+  "format_version": 1,
+  "source": "SoundBit contributors: original sound design, GPL-3.0-or-later",
+  "presets": [
+    {
+      "id": "kalimba",
+      "category": "plucked",
+      "description": "Kalimba (thumb piano): warm, nearly pure tones with a soft wooden attack that ring out. Melodies and slow arpeggios, C4 to C6.",
+      "instrument": {
+        "name": "Kalimba",
+        "voice": { "type": "modal", "model": "kalimba" },
+        "envelope": { "attack": 0, "decay": 0, "sustain": 100, "release": 120 },
+        "volume": 100,
+        "pan": 0,
+        "reverb_send": 30,
+        "let_ring": true
+      }
+    },
+    {
+      "id": "nylon_guitar",
+      "category": "plucked",
+      "description": "Classical guitar with nylon strings, plucked with the fingertip. Picked chords and bass lines, E2 to E5.",
+      "instrument": {
+        "name": "Nylon Guitar",
+        "voice": { "type": "modal", "model": "guitar" },
+        "envelope": { "attack": 0, "decay": 0, "sustain": 100, "release": 150 },
+        "volume": 100,
+        "pan": 0,
+        "reverb_send": 25,
+        "let_ring": true
+      }
+    }
+  ]
+}

@@ -5,11 +5,30 @@ use serde::Deserialize;
 use soundbit_app::command::EnvelopeChanges;
 use soundbit_app::model::{
     DutyCycle, FM_OPERATORS, FmAlgorithm, FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate,
-    FmReleaseRate, FmSustainLevel, FmTotalLevel, FmVoice, NoiseMode, Voice, WAVETABLE_LEN,
-    WaveLevel, Wavetable,
+    FmReleaseRate, FmSustainLevel, FmTotalLevel, FmVoice, ModalModel, ModalVoice, NoiseMode, Voice,
+    WAVETABLE_LEN, WaveLevel, Wavetable,
 };
 
 use super::{Choice, optional};
+
+/// Acoustic instrument of a modal voice.
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ModalModelInput {
+    /// Thumb piano: soft and nearly pure, C4-C6.
+    Kalimba,
+    /// Nylon-string classical guitar, E2-E5.
+    Guitar,
+}
+
+impl From<ModalModelInput> for ModalModel {
+    fn from(model: ModalModelInput) -> Self {
+        match model {
+            ModalModelInput::Kalimba => Self::Kalimba,
+            ModalModelInput::Guitar => Self::Guitar,
+        }
+    }
+}
 
 /// The sound source of an instrument.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -45,6 +64,20 @@ pub(crate) enum VoiceInput {
         /// Up to four operators; missing ones are silent.
         #[serde(default)]
         operators: Vec<FmOperatorInput>,
+    },
+    /// Struck or plucked acoustic instrument that rings by itself. Louder notes are brighter.
+    /// Of the envelope only `release_ms` counts: how quickly a note is damped when it ends.
+    Modal {
+        /// The instrument.
+        model: ModalModelInput,
+        /// High partials in percent, 0-100. Defaults to 50, the natural instrument.
+        brightness: Option<u8>,
+        /// How long notes ring, 0-100. Defaults to 50; every 25 more doubles the time.
+        decay: Option<u8>,
+        /// Finger or hammer noise in percent, 0-100. Defaults to 50.
+        strike: Option<u8>,
+        /// Resonance of the wooden body in percent, 0-100. Defaults to 50.
+        body: Option<u8>,
     },
 }
 
@@ -87,6 +120,22 @@ impl VoiceInput {
                 feedback,
                 operators,
             } => Voice::Fm(fm_voice(*algorithm, *feedback, operators)?),
+            Self::Modal {
+                model,
+                brightness,
+                decay,
+                strike,
+                body,
+            } => {
+                let natural = ModalVoice::new((*model).into());
+                Voice::Modal(ModalVoice {
+                    brightness: optional(*brightness)?.unwrap_or(natural.brightness),
+                    decay: optional(*decay)?.unwrap_or(natural.decay),
+                    strike: optional(*strike)?.unwrap_or(natural.strike),
+                    body: optional(*body)?.unwrap_or(natural.body),
+                    ..natural
+                })
+            }
         })
     }
 }
@@ -194,6 +243,17 @@ mod tests {
                 mode: NoiseMode::Short
             })
         );
+    }
+
+    #[test]
+    fn modal_settings_are_optional_and_checked() {
+        assert_eq!(
+            voice(r#"{"type": "modal", "model": "guitar"}"#),
+            Ok(Voice::Modal(ModalVoice::new(ModalModel::Guitar)))
+        );
+        let error =
+            voice(r#"{"type": "modal", "model": "kalimba", "decay": 101}"#).expect_err("too much");
+        assert_eq!(error, "decay must be between 0 and 100, got 101");
     }
 
     #[test]

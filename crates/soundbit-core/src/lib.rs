@@ -35,9 +35,10 @@ pub use id::{InstrumentId, PatternId, TrackId};
 pub use instrument::{
     DutyCycle, Envelope, EnvelopeTime, FM_OPERATORS, Filter, FilterCutoff, FilterEnvelopeDepth,
     FilterMode, FilterResonance, FmAlgorithm, FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate,
-    FmReleaseRate, FmSustainLevel, FmTotalLevel, FmVoice, Instrument, NoiseMode, PitchEnvelope,
-    PitchSweep, Unison, UnisonDetune, UnisonVoices, Vibrato, VibratoDepth, VibratoRate, Voice,
-    VoiceKind, WAVETABLE_LEN, WaveLevel, Wavetable,
+    FmReleaseRate, FmSustainLevel, FmTotalLevel, FmVoice, Instrument, ModalBody, ModalBrightness,
+    ModalDecay, ModalModel, ModalStrike, ModalVoice, NoiseMode, PitchEnvelope, PitchSweep, Unison,
+    UnisonDetune, UnisonVoices, Vibrato, VibratoDepth, VibratoRate, Voice, VoiceKind,
+    WAVETABLE_LEN, WaveLevel, Wavetable,
 };
 pub use levels::{Level, Pan, Volume};
 pub use note::{Note, Velocity};

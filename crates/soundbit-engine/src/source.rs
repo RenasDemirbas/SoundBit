@@ -24,6 +24,19 @@ pub(crate) enum Source {
     Fm(FmSynth),
 }
 
+/// How a note starts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct NoteStart {
+    pub(crate) hz: f64,
+    pub(crate) sample_rate: f64,
+    /// Playing strength in `(0, 1]`, for sources whose timbre depends on it.
+    pub(crate) velocity: f32,
+    /// Starting point in the waveform's cycle (unison layers).
+    pub(crate) phase: f64,
+    /// Seed for noise that belongs to this note only.
+    pub(crate) seed: u32,
+}
+
 fn tuned<O: Oscillator>(mut osc: O, hz: f64, sample_rate: f64) -> O {
     osc.set_frequency(hz, sample_rate);
     osc.reset();
@@ -32,7 +45,9 @@ fn tuned<O: Oscillator>(mut osc: O, hz: f64, sample_rate: f64) -> O {
 
 impl Source {
     // RT-SAFE
-    pub(crate) fn start(&mut self, patch: &SourcePatch, hz: f64, sample_rate: f64) {
+    /// Starts a note.
+    pub(crate) fn start(&mut self, patch: &SourcePatch, note: &NoteStart) {
+        let (hz, sample_rate) = (note.hz, note.sample_rate);
         *self = match *patch {
             SourcePatch::Pulse { duty } => Self::Pulse(tuned(PulseOsc::new(duty), hz, sample_rate)),
             SourcePatch::Triangle => Self::Triangle(tuned(TriangleOsc::default(), hz, sample_rate)),
@@ -49,15 +64,11 @@ impl Source {
                 synth.note_on(&params, hz, sample_rate);
                 Self::Fm(synth)
             }
+            // Played by `ModalOsc`, which the voice holds only once.
+            SourcePatch::Modal(_) => Self::Silent,
         };
-    }
-
-    // RT-SAFE
-    /// Starts a note at a given point of the waveform's cycle (unison layers).
-    pub(crate) fn start_at(&mut self, patch: &SourcePatch, hz: f64, sample_rate: f64, phase: f64) {
-        self.start(patch, hz, sample_rate);
-        if phase != 0.0 {
-            self.set_phase(phase);
+        if note.phase != 0.0 {
+            self.set_phase(note.phase);
         }
     }
 
