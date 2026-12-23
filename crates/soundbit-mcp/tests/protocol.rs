@@ -177,11 +177,11 @@ async fn errors_tell_the_agent_what_to_fix() {
     let message = fails(
         &client,
         "pattern_add_notes",
-        json!({"id": 1, "notes": [{"note": "C3", "start": 15, "length": 4}]}),
+        json!({"id": 1, "notes": [{"note": "C3", "start": 16, "length": 4}]}),
     )
     .await;
     assert!(
-        message.contains("does not fit in a bar of 16 steps"),
+        message.contains("does not start in a bar of 16 steps"),
         "{message}"
     );
 
@@ -211,6 +211,39 @@ async fn errors_tell_the_agent_what_to_fix() {
         fails(&client, "history_undo", json!({})).await,
         "nothing to undo"
     );
+}
+
+#[tokio::test]
+async fn notes_are_held_over_bar_lines() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(
+        &client,
+        "instrument_add",
+        json!({"name": "Pad", "voice": {"type": "sine"}}),
+    )
+    .await;
+    let pattern = json!({
+        "name": "Long", "instrument_id": 1,
+        "notes": [{"note": "C4", "start": 8, "length": 40}]
+    });
+    let view = ok(&client, "pattern_create", pattern).await;
+    let grid = view["grid"].as_str().expect("grid");
+    assert!(grid.ends_with("15 |\n>> +32\n"), "{grid}");
+
+    ok(&client, "track_add", json!({"name": "Pad"})).await;
+    ok(&client, "track_add", json!({"name": "Other"})).await;
+    for (track, bar) in [(1, 0), (2, 3)] {
+        let place = json!({"track_id": track, "pattern_id": 1, "start_bar": bar});
+        ok(&client, "arrangement_place", place).await;
+    }
+    let song = ok(&client, "song_get", json!({})).await;
+    let arrangement = song["arrangement"].as_str().expect("grid");
+    let rows: Vec<_> = arrangement.lines().map(|row| &row[16..]).collect();
+    assert_eq!(rows[1], "   1   |   |   .", "{arrangement}");
+    // Four bars of two seconds; the second clip is held for two more.
+    assert_eq!(song["length"]["seconds"], 8.0);
+    assert_eq!(song["length"]["seconds_with_held_notes"], 12.0);
 }
 
 #[tokio::test]

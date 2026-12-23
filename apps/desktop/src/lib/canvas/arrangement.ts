@@ -1,7 +1,7 @@
 // Drawing the arrangement: tracks as rows, bars as columns, clips as blocks with a preview of
 // their notes. The bar ruler and track headers are DOM elements next to the canvas.
 
-import type { Note, Track } from '../ipc/types';
+import type { HeldNote, Note, Track } from '../ipc/types';
 import type { CanvasColors } from '../theme/themes';
 import type { Cell, Grid } from './grid';
 
@@ -63,6 +63,8 @@ export interface ArrangementView {
   tracks: Track[];
   looks: Map<number, ClipLook>;
   stepsPerBar: number;
+  /** Notes that sound beyond their bar. */
+  held: HeldNote[];
   selectedPattern: number | null;
   /** Cell under the pointer, where a click would place the selected pattern. */
   hover: Cell | null;
@@ -98,6 +100,7 @@ export function drawArrangement(context: CanvasRenderingContext2D, view: Arrange
       if (look) drawClip(context, view, clip.bar, row, look, { muted: track.muted, ghost: false });
     }
   });
+  drawHeldNotes(context, view);
   drawGhost(context, view);
 
   if (view.playBars !== null) {
@@ -113,6 +116,11 @@ function drawGhost(context: CanvasRenderingContext2D, view: ArrangementView): vo
   const track = hover ? view.tracks[hover.row] : undefined;
   if (!hover || !look || !track || track.clips.some((clip) => clip.bar === hover.column)) return;
   drawClip(context, view, hover.column, hover.row, look, { muted: false, ghost: true });
+}
+
+/** Vertical extent of the note preview in a clip. */
+function clipArea(row: number, cellHeight: number): { y: number; height: number } {
+  return { y: row * cellHeight + 19, height: cellHeight - 26 };
 }
 
 function drawClip(
@@ -145,7 +153,7 @@ function drawClip(
   context.textBaseline = 'top';
   context.fillStyle = look.color;
   context.fillText(fitText(look.name, width - 8, (text) => context.measureText(text).width), x + 4, y + 3);
-  drawPreview(context, view, look, { x: x + 4, y: y + 16, width: width - 8, height: height - 20 });
+  drawPreview(context, view, look, { x: x + 4, width: width - 8, ...clipArea(row, grid.cellHeight) });
   context.globalAlpha = 1;
 }
 
@@ -157,12 +165,36 @@ function drawPreview(
   area: { x: number; y: number; width: number; height: number },
 ): void {
   const steps = Math.max(view.stepsPerBar, 1);
-  const span = look.high - look.low;
   context.fillStyle = look.color;
   for (const note of look.notes) {
     const x = area.x + (note.start / steps) * area.width;
-    const width = Math.max(1, (note.length / steps) * area.width - 1);
-    const y = span === 0 ? area.y + area.height / 2 : area.y + ((look.high - note.pitch) / span) * (area.height - 2);
-    context.fillRect(x, Math.round(y), width, 2);
+    const length = Math.min(note.length, steps - note.start);
+    const width = Math.max(1, (length / steps) * area.width - 1);
+    context.fillRect(x, previewY(look, note.pitch, area), width, 2);
   }
+}
+
+/** Top of a note in the preview of a clip. */
+export function previewY(look: ClipLook, pitch: number, area: { y: number; height: number }): number {
+  const span = look.high - look.low;
+  return Math.round(
+    span === 0 ? area.y + area.height / 2 : area.y + ((look.high - pitch) / span) * (area.height - 2),
+  );
+}
+
+/** Lines that continue held notes from the clip's preview to where they end. */
+function drawHeldNotes(context: CanvasRenderingContext2D, view: ArrangementView): void {
+  const { cellWidth, cellHeight } = view.grid;
+  for (const note of view.held) {
+    const row = view.tracks.findIndex((track) => track.id === note.track);
+    const look = view.looks.get(note.pattern);
+    if (row < 0 || !look) continue;
+    const x = (note.bar + 1) * cellWidth - 6;
+    const y = previewY(look, note.pitch, clipArea(row, cellHeight));
+    context.globalAlpha = view.tracks[row]?.muted ? 0.3 : 1;
+    context.fillStyle = look.color;
+    context.fillRect(x, y, note.end * cellWidth - x, 2);
+    context.fillRect(note.end * cellWidth - 2, y - 2, 2, 6);
+  }
+  context.globalAlpha = 1;
 }

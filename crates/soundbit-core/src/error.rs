@@ -35,18 +35,27 @@ pub enum ModelError {
     #[error("note length must be at least 1 step")]
     ZeroLengthNote,
 
-    /// A note does not fit inside the bar.
+    /// A note starts after the end of the bar.
     #[error(
-        "note at step {start} with length {length} does not fit in a bar of {steps_per_bar} \
-         steps (steps are numbered from 0)"
+        "note at step {start} does not start in a bar of {steps_per_bar} steps (steps are \
+         numbered from 0; only its end may lie beyond the bar)"
     )]
     NoteOutsideBar {
         /// Start step of the note.
         start: u16,
-        /// Length of the note in steps.
-        length: u16,
         /// Steps available in one bar.
         steps_per_bar: u16,
+    },
+
+    /// A note is held for too long.
+    #[error("note at step {start} lasts {length} steps; at most {max} steps (16 bars) are allowed")]
+    NoteTooLong {
+        /// Start step of the note.
+        start: u16,
+        /// Length of the note in steps.
+        length: u16,
+        /// Longest allowed length in steps.
+        max: u32,
     },
 
     /// Two notes with the same pitch overlap in time within one pattern.
@@ -112,15 +121,15 @@ pub enum ModelError {
         end: u16,
     },
 
-    /// New time settings would cut off notes of an existing pattern.
+    /// Notes of an existing pattern would start after the end of the bar under new time settings.
     #[error(
-        "{pattern} has notes up to step {needed}, which does not fit in {steps_per_bar} steps \
-         per bar; shorten or move those notes first"
+        "{pattern} has notes that start in the first {needed} steps, but a bar would have only \
+         {steps_per_bar}; move those notes first"
     )]
     PatternDoesNotFit {
         /// The pattern that would no longer fit.
         pattern: PatternId,
-        /// Steps the pattern needs.
+        /// Steps a bar needs for every note to start in it.
         needed: u32,
         /// Steps per bar under the new time settings.
         steps_per_bar: u16,

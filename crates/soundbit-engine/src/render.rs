@@ -35,7 +35,7 @@ const FADE_SECONDS: u32 = 2;
 pub struct RenderOptions {
     /// Output sample rate in hertz.
     pub sample_rate: u32,
-    /// Longest time notes may keep releasing after the arrangement ends. Songs with ringing
+    /// Longest time notes may keep releasing after the last one has ended. Songs with ringing
     /// notes (`let_ring`) get at least 20 seconds and end with a fade if they need more. Loops
     /// have no tail.
     pub max_tail_seconds: u32,
@@ -128,7 +128,7 @@ fn render_once(engine: &mut Engine, options: &RenderOptions) -> Vec<f32> {
         options.max_tail_seconds
     };
     let limit =
-        engine.schedule().end_sample() + u64::from(tail_seconds) * u64::from(options.sample_rate);
+        engine.schedule().last_release() + u64::from(tail_seconds) * u64::from(options.sample_rate);
     let mut samples = Vec::new();
     while !engine.is_finished() && engine.position() < limit {
         let frames = (limit - engine.position()).min(BLOCK_FRAMES as u64);

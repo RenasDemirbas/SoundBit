@@ -14,14 +14,15 @@ use crate::SoundBitServer;
 use crate::input::{NoteInput, NoteRef, notes};
 use crate::view::pattern_view;
 
-/// A new pattern: one bar of notes for one instrument.
+/// A new pattern: the notes of one bar for one instrument.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct PatternCreateInput {
     /// Display name, e.g. "Verse melody".
     name: String,
     /// Instrument that plays the notes.
     instrument_id: u32,
-    /// Notes; may be empty. Notes must fit in one bar (`start + length <= steps_per_bar`).
+    /// Notes; may be empty. Notes must start in the bar (`start < steps_per_bar`) and may be held
+    /// past its end.
     #[serde(default)]
     notes: Vec<NoteInput>,
 }
@@ -110,7 +111,8 @@ impl SoundBitServer {
     #[tool(
         description = "Returns a pattern's notes, a tracker grid (one row per step; note names \
                        where notes start, '|' while held, '.' when silent; chords use several \
-                       columns) and where it is placed.",
+                       columns) and where it is placed. A last row '>>' shows how many steps each \
+                       note is held past the end of the bar.",
         annotations(read_only_hint = true)
     )]
     fn pattern_get(&self, Parameters(input): Parameters<PatternIdInput>) -> ToolResult {

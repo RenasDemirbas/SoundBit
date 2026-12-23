@@ -164,6 +164,15 @@ export interface Song {
   loop_range: { start: number; end: number } | null;
 }
 
+/** A note that sounds beyond its bar; `end` is in bars from the start of the song. */
+export interface HeldNote {
+  track: number;
+  bar: number;
+  pattern: number;
+  pitch: number;
+  end: number;
+}
+
 export interface EditorState {
   editor_id: number;
   revision: number;
@@ -174,6 +183,7 @@ export interface EditorState {
   scale_classes: number[];
   channels: (string | null)[];
   problems: string[];
+  held_notes: HeldNote[];
   undo: string | null;
   redo: string | null;
   file: string | null;
@@ -234,6 +244,7 @@ export type Action =
   | { kind: 'remove_pattern'; id: number }
   | { kind: 'transpose_pattern'; id: number; semitones: number }
   | { kind: 'toggle_note'; pattern: number; start: number; pitch: number; length: number }
+  | { kind: 'resize_note'; pattern: number; start: number; pitch: number; length: number }
   | { kind: 'add_track'; name: string }
   | { kind: 'update_track'; id: number; name?: string; muted?: boolean; volume?: number }
   | { kind: 'remove_track'; id: number }

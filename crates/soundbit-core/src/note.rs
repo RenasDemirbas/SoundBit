@@ -19,7 +19,7 @@ pub struct Note {
     pub pitch: Pitch,
     /// First step of the note, counted from 0.
     pub start: u16,
-    /// Duration in steps.
+    /// Duration in steps. May reach beyond the end of the bar.
     pub length: NonZeroU16,
     /// Velocity.
     #[serde(default)]

@@ -186,6 +186,47 @@ pub(crate) fn shaped_song() -> Song {
     song
 }
 
+/// Three bars at 150 bpm with swing. A wobbling pad holds a chord over both bar lines and past the
+/// end, and a lead holds a note into a bar that starts with the same pitch.
+pub(crate) fn held_song() -> Song {
+    let mut song = Song::new("Held");
+    song.set_timing(TimeSettings {
+        bpm: Bpm::new(150).expect("in range"),
+        swing: Swing::new(20).expect("in range"),
+        ..TimeSettings::default()
+    })
+    .expect("empty song accepts any timing");
+    let mut pad = Instrument::new("Pad", Voice::Sawtooth);
+    pad.envelope.attack = ms(200);
+    pad.vibrato = Vibrato {
+        depth: VibratoDepth::new(30).expect("in range"),
+        delay: ms(300),
+        ..Vibrato::default()
+    };
+    pad.reverb_send = ReverbSend::new(40).expect("in range");
+    let pad = song.add_instrument(pad).expect("room");
+    let lead = song
+        .add_instrument(Instrument::new("Lead", Voice::Sine))
+        .expect("room");
+    let mut parts = [
+        (pad, 0, vec![note("C4", 4, 48), note("G4", 8, 30)]),
+        (lead, 1, vec![note("E5", 0, 6), note("A5", 10, 12)]),
+        (lead, 2, vec![note("A5", 0, 4), note("C5", 13, 2)]),
+    ];
+    let tracks =
+        ["Pad", "Lead"].map(|name| song.add_track(TrackSettings::new(name)).expect("room"));
+    for (instrument, bar, notes) in &mut parts {
+        let mut pattern = Pattern::new("Part", *instrument);
+        pattern
+            .set_notes(std::mem::take(notes))
+            .expect("valid notes");
+        let pattern = song.add_pattern(pattern).expect("valid pattern");
+        let track = tracks[usize::from(*instrument != pad)];
+        song.place_clip(track, *bar, pattern).expect("valid clip");
+    }
+    song
+}
+
 /// FNV-1a hash of the samples quantized to 16 bits, exactly as a WAV export would store them.
 pub(crate) fn audio_hash(samples: &[f32]) -> u64 {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;

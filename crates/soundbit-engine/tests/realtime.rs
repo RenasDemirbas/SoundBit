@@ -15,7 +15,8 @@ mod common;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use common::{shaped_song, showcase_song};
+use common::{held_song, shaped_song, showcase_song};
+use soundbit_core::LoopRange;
 use soundbit_engine::{Engine, Schedule};
 
 thread_local! {
@@ -66,7 +67,7 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 #[test]
 fn process_never_allocates() {
-    for song in [showcase_song(), shaped_song()] {
+    for song in [showcase_song(), shaped_song(), held_song()] {
         let schedule = Schedule::compile(&song, 48_000).expect("valid rate");
         let mut engine = Engine::new(schedule);
         engine.enable_metering();
@@ -84,6 +85,23 @@ fn process_never_allocates() {
             song.meta().title
         );
     }
+}
+
+#[test]
+fn looping_into_held_notes_never_allocates() {
+    let mut song = held_song();
+    song.set_loop_range(Some(LoopRange::new(1, 3).expect("valid range")));
+    let schedule = Schedule::compile(&song, 48_000).expect("valid rate");
+    let mut engine = Engine::new(schedule);
+    engine.set_looping(true);
+    let mut block = vec![0.0_f32; 2 * 256];
+    let count = allocations_during(|| {
+        for _ in 0..3_000 {
+            engine.process(&mut block);
+        }
+    });
+    assert!(engine.position() >= 76_800, "it went back to bar 1");
+    assert_eq!(count, 0);
 }
 
 #[test]

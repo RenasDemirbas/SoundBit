@@ -124,9 +124,9 @@ fn rejects_two_clips_in_one_bar() {
 
 #[test]
 fn rejects_notes_outside_the_bar() {
-    let error = rejection(|json| json["patterns"][0]["notes"][0]["start"] = json!(15));
+    let error = rejection(|json| json["patterns"][0]["notes"][0]["start"] = json!(16));
     assert!(
-        error.contains("does not fit in a bar of 16 steps"),
+        error.contains("does not start in a bar of 16 steps"),
         "{error}"
     );
 }

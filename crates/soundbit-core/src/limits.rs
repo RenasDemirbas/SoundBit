@@ -15,5 +15,8 @@ pub const MAX_TRACKS: usize = 16;
 /// Maximum number of notes in one pattern.
 pub const MAX_NOTES_PER_PATTERN: usize = 512;
 
+/// Longest time a note may be held, in bars.
+pub const MAX_HOLD_BARS: u16 = 16;
+
 /// Maximum arrangement length in bars.
 pub const MAX_BARS: u16 = 512;

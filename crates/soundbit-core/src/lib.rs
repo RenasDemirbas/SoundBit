@@ -5,7 +5,7 @@
 //! workspace crate.
 //!
 //! [`Song`] is the aggregate root: all changes go through its methods, which keep the song
-//! consistent (every reference resolves, every note fits its bar, every value is in range).
+//! consistent (every reference resolves, every note starts in its bar, every value is in range).
 //! Musical time is measured in steps; seconds and samples only exist in the engine.
 
 #![forbid(unsafe_code)]
@@ -47,5 +47,5 @@ pub use pattern::Pattern;
 pub use pitch::{Pitch, PitchClass};
 pub use reverb::{Reverb, ReverbDamping, ReverbSend, RoomSize};
 pub use scale::{Scale, ScaleKind};
-pub use song::{Song, SongMeta};
+pub use song::{PlacedNote, Song, SongMeta};
 pub use timing::{BeatsPerBar, Bpm, StepsPerBeat, Swing, TimeSettings};

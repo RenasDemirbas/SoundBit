@@ -18,7 +18,10 @@
   const editorState = $derived(editor.state);
   const song = $derived(editorState?.song);
   const tracks = $derived(song?.tracks ?? []);
-  const bars = $derived(Math.max((editorState?.length_bars ?? 0) + SPARE_BARS, 16));
+  const held = $derived(editorState?.held_notes ?? []);
+  /** Bars in use, counting those in which only a held note sounds. */
+  const usedBars = $derived(Math.max(editorState?.length_bars ?? 0, ...held.map((note) => Math.ceil(note.end))));
+  const bars = $derived(Math.max(usedBars + SPARE_BARS, 16));
   const grid = $derived(arrangementGrid(bars, tracks.length));
 
   const colorOf = (instrument: number): string =>
@@ -49,6 +52,7 @@
       tracks,
       looks,
       stepsPerBar: editorState.steps_per_bar,
+      held,
       selectedPattern: editor.selectedPattern,
       hover,
       loop: editorState.song.loop_range,

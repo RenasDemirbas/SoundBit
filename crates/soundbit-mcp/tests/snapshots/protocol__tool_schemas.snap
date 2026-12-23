@@ -1766,7 +1766,7 @@ expression: summary
           "properties": {
             "length": {
               "default": 1,
-              "description": "Duration in steps. Defaults to 1.",
+              "description": "Duration in steps. May reach past the end of the bar, to hold the note over the bar line.\nDefaults to 1.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1777,7 +1777,7 @@ expression: summary
               "type": "string"
             },
             "start": {
-              "description": "First step of the note, counted from 0.",
+              "description": "First step of the note, counted from 0. Must be inside the bar.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1835,7 +1835,7 @@ expression: summary
           "properties": {
             "length": {
               "default": 1,
-              "description": "Duration in steps. Defaults to 1.",
+              "description": "Duration in steps. May reach past the end of the bar, to hold the note over the bar line.\nDefaults to 1.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1846,7 +1846,7 @@ expression: summary
               "type": "string"
             },
             "start": {
-              "description": "First step of the note, counted from 0.",
+              "description": "First step of the note, counted from 0. Must be inside the bar.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1883,7 +1883,7 @@ expression: summary
           "type": "string"
         },
         "notes": {
-          "description": "Notes; may be empty. Notes must fit in one bar (`start + length <= steps_per_bar`).",
+          "description": "Notes; may be empty. Notes must start in the bar (`start < steps_per_bar`) and may be held\npast its end.",
           "items": {
             "$ref": "#/$defs/NoteInput"
           },
@@ -1929,7 +1929,7 @@ expression: summary
     "annotations": {
       "readOnlyHint": true
     },
-    "description": "Returns a pattern's notes, a tracker grid (one row per step; note names where notes start, '|' while held, '.' when silent; chords use several columns) and where it is placed.",
+    "description": "Returns a pattern's notes, a tracker grid (one row per step; note names where notes start, '|' while held, '.' when silent; chords use several columns) and where it is placed. A last row '>>' shows how many steps each note is held past the end of the bar.",
     "input_schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -2030,7 +2030,7 @@ expression: summary
           "properties": {
             "length": {
               "default": 1,
-              "description": "Duration in steps. Defaults to 1.",
+              "description": "Duration in steps. May reach past the end of the bar, to hold the note over the bar line.\nDefaults to 1.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -2041,7 +2041,7 @@ expression: summary
               "type": "string"
             },
             "start": {
-              "description": "First step of the note, counted from 0.",
+              "description": "First step of the note, counted from 0. Must be inside the bar.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -2339,7 +2339,7 @@ expression: summary
           ]
         },
         "beats_per_bar": {
-          "description": "Beats per bar, 1-16. Fails if existing notes would no longer fit in a bar.",
+          "description": "Beats per bar, 1-16. Fails if existing notes would no longer start in a bar.",
           "format": "uint8",
           "maximum": 255,
           "minimum": 0,

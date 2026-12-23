@@ -96,6 +96,7 @@ impl Engine {
 
     // RT-SAFE
     /// Jumps to `position`. Sounding notes are released and ring out; ringing ones are damped.
+    /// Notes held over a bar line that should already sound there start again.
     pub fn seek(&mut self, position: u64) {
         for player in &mut self.players {
             player.release_all(position);
@@ -116,8 +117,10 @@ impl Engine {
     // RT-SAFE
     fn jump(&mut self, position: u64) {
         self.position = position;
+        let patches = self.schedule.patches();
         for (player, plan) in self.players.iter_mut().zip(self.schedule.tracks()) {
             player.seek(position, plan);
+            player.resume_held(position, plan, patches, self.sample_rate);
         }
     }
 

@@ -52,6 +52,31 @@ impl TrackPlayer {
     }
 
     // RT-SAFE
+    /// Starts the notes that are held over a bar line and already sound at `position`, after
+    /// playback has jumped there.
+    pub(crate) fn resume_held(
+        &mut self,
+        position: u64,
+        plan: &TrackPlan,
+        patches: &[Patch],
+        sample_rate: f64,
+    ) {
+        for index in plan.held.sounding_at(position).take(VOICES_PER_TRACK) {
+            let Some(event) = plan.events.get(index) else {
+                continue;
+            };
+            // Notes that ring carry on across a loop by themselves.
+            if let Some(patch) = patches.get(event.patch)
+                && !patch.rings_at(event.pitch)
+            {
+                let clock = self.clock;
+                self.free_voice(fade_samples(sample_rate))
+                    .start(patch, event, sample_rate, clock);
+            }
+        }
+    }
+
+    // RT-SAFE
     /// Releases every sounding note at `now`, letting it ring out.
     pub(crate) fn release_all(&mut self, now: u64) {
         for voice in &mut self.voices {

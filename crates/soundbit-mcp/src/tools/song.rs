@@ -27,7 +27,7 @@ pub(crate) struct SongUpdateInput {
     /// Grid resolution: steps per beat, 1-16 (4 = sixteenth notes). Fails if existing notes
     /// would no longer fit in a bar.
     steps_per_beat: Option<u8>,
-    /// Beats per bar, 1-16. Fails if existing notes would no longer fit in a bar.
+    /// Beats per bar, 1-16. Fails if existing notes would no longer start in a bar.
     beats_per_bar: Option<u8>,
     /// Swing in percent, 0-100.
     swing: Option<u8>,

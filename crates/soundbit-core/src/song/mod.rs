@@ -7,9 +7,12 @@
 mod data;
 mod instruments;
 mod patterns;
+mod placed;
 mod tracks;
 
 use serde::{Deserialize, Serialize};
+
+pub use placed::PlacedNote;
 
 use crate::arrangement::Track;
 use crate::chip::{self, ProfileViolation};
@@ -91,21 +94,23 @@ impl Song {
     ///
     /// # Errors
     ///
-    /// Returns [`ModelError::PatternDoesNotFit`] if a pattern has notes beyond the new bar
-    /// length.
+    /// Returns [`ModelError::PatternDoesNotFit`] if a pattern has notes that start beyond the
+    /// new bar length, and [`ModelError::NoteTooLong`] if a held note lasts too many of the new
+    /// bars.
     pub fn set_timing(&mut self, timing: TimeSettings) -> Result<TimeSettings, ModelError> {
         let steps_per_bar = timing.steps_per_bar();
-        if let Some((pattern, needed)) = self
-            .patterns
-            .iter()
-            .map(|(id, pattern)| (id, pattern.end_step()))
-            .find(|&(_, end)| end > u32::from(steps_per_bar))
-        {
-            return Err(ModelError::PatternDoesNotFit {
-                pattern,
-                needed,
-                steps_per_bar,
-            });
+        for (id, pattern) in self.patterns.iter() {
+            patterns::check_notes(pattern, steps_per_bar).map_err(|error| match error {
+                ModelError::NoteOutsideBar { .. } => ModelError::PatternDoesNotFit {
+                    pattern: id,
+                    needed: pattern
+                        .notes()
+                        .last()
+                        .map_or(0, |note| u32::from(note.start) + 1),
+                    steps_per_bar,
+                },
+                other => other,
+            })?;
         }
         Ok(std::mem::replace(&mut self.timing, timing))
     }
@@ -167,12 +172,26 @@ impl Song {
             .unwrap_or(0)
     }
 
-    /// Arrangement length in seconds, without release tails.
+    /// Arrangement length in seconds, without release tails and notes held past its end.
     pub fn length_seconds(&self) -> f64 {
-        let steps = f64::from(self.length_bars()) * f64::from(self.timing.steps_per_bar());
+        self.seconds_at(self.arrangement_end())
+    }
+
+    /// Time in seconds until the last note has ended, at least [`Song::length_seconds`]. Notes
+    /// held in the last bars can make it longer.
+    pub fn playing_seconds(&self) -> f64 {
+        self.seconds_at(self.last_note_end().max(self.arrangement_end()))
+    }
+
+    /// The step right after the last bar with a clip.
+    fn arrangement_end(&self) -> u32 {
+        u32::from(self.length_bars()) * u32::from(self.timing.steps_per_bar())
+    }
+
+    fn seconds_at(&self, step: u32) -> f64 {
         let steps_per_minute =
             f64::from(self.timing.bpm.get()) * f64::from(self.timing.steps_per_beat.get());
-        steps * 60.0 / steps_per_minute
+        f64::from(step) * 60.0 / steps_per_minute
     }
 }
 

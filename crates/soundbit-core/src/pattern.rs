@@ -1,15 +1,17 @@
-//! Patterns: one bar of notes for one instrument.
+//! Patterns: the notes that start within one bar, for one instrument.
+
+use std::num::NonZeroU16;
 
 use serde::{Deserialize, Serialize};
 
 use crate::{InstrumentId, ModelError, Note, Pitch};
 
-/// One bar of notes played by a single instrument.
+/// The notes of one bar, played by a single instrument.
 ///
 /// Notes are kept sorted by start step, then pitch. Two notes with the same pitch never
-/// overlap; notes with different pitches may (chords). Whether the notes fit in the bar and
-/// whether the instrument exists is checked by [`Song`](crate::Song) when the pattern is
-/// stored.
+/// overlap; notes with different pitches may (chords). A note may be held beyond the end of the
+/// bar. Whether the notes start in the bar and whether the instrument exists is checked by
+/// [`Song`](crate::Song) when the pattern is stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "PatternData")]
 pub struct Pattern {
@@ -71,6 +73,29 @@ impl Pattern {
         Some(self.notes.remove(index))
     }
 
+    /// Changes how long the note with this start step and pitch lasts and returns its old length,
+    /// or `None` if there is no such note. Nothing changes on error.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModelError::OverlappingNote`] if it would reach into another note of the same
+    /// pitch.
+    pub fn resize_note(
+        &mut self,
+        start: u16,
+        pitch: Pitch,
+        length: NonZeroU16,
+    ) -> Result<Option<NonZeroU16>, ModelError> {
+        let Some(old) = self.remove_note(start, pitch) else {
+            return Ok(None);
+        };
+        let resized = insert_sorted(&mut self.notes, Note { length, ..old });
+        if resized.is_err() {
+            insert_sorted(&mut self.notes, old)?;
+        }
+        resized.map(|()| Some(old.length))
+    }
+
     /// Replaces all notes at once and returns the previous ones. Nothing changes on error.
     ///
     /// # Errors
@@ -96,21 +121,24 @@ impl Pattern {
 
     /// The largest number of notes sounding at the same time.
     pub fn polyphony(&self) -> usize {
-        let mut events: Vec<(u32, isize)> = self
-            .notes
-            .iter()
-            .flat_map(|n| [(u32::from(n.start), 1), (n.end(), -1)])
-            .collect();
-        // At equal times, note-offs (-1) sort before note-ons, so touching notes don't stack.
-        events.sort_unstable();
-        let mut active: isize = 0;
-        let mut peak: isize = 0;
-        for (_, delta) in events {
-            active += delta;
-            peak = peak.max(active);
-        }
-        peak.unsigned_abs()
+        most_at_once(self.notes.iter().map(|n| (u32::from(n.start), n.end())))
     }
+}
+
+/// The largest number of overlapping `(start, end)` spans.
+pub(crate) fn most_at_once(spans: impl Iterator<Item = (u32, u32)>) -> usize {
+    let mut events: Vec<(u32, isize)> = spans
+        .flat_map(|(start, end)| [(start, 1), (end, -1)])
+        .collect();
+    // At equal times, note-offs (-1) sort before note-ons, so touching notes don't stack.
+    events.sort_unstable();
+    let mut active: isize = 0;
+    let mut peak: isize = 0;
+    for (_, delta) in events {
+        active += delta;
+        peak = peak.max(active);
+    }
+    peak.unsigned_abs()
 }
 
 fn insert_sorted(notes: &mut Vec<Note>, note: Note) -> Result<(), ModelError> {
@@ -194,6 +222,21 @@ mod tests {
         }
         assert_eq!(pattern.polyphony(), 3);
         assert_eq!(pattern.end_step(), 6);
+    }
+
+    #[test]
+    fn resizing_a_note_is_atomic() {
+        let mut pattern = pattern();
+        pattern
+            .set_notes(vec![note("C4", 0, 2), note("C4", 8, 2)])
+            .expect("no overlap");
+        let c4 = "C4".parse().expect("valid");
+        let steps = |length| NonZeroU16::new(length).expect("not zero");
+        assert_eq!(pattern.resize_note(8, c4, steps(40)), Ok(Some(steps(2))));
+        assert_eq!(pattern.end_step(), 48);
+        assert!(pattern.resize_note(0, c4, steps(9)).is_err());
+        assert_eq!(pattern.notes(), [note("C4", 0, 2), note("C4", 8, 40)]);
+        assert_eq!(pattern.resize_note(4, c4, steps(1)), Ok(None));
     }
 
     #[test]

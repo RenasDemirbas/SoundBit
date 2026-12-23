@@ -32,14 +32,21 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (ADR 0011).
 - Escape deselects the pattern in the desktop app. With none selected, a click in the arrangement
   selects a clip instead of overwriting it.
+- Notes can be held over the bar line, for up to 16 bars and without a new attack (ADR 0012). They
+  sound along with the following clips of their track and end where the same pitch starts again.
+  Seeking and looping into a held note start it there, and chip profiles count it in later bars.
+- Pattern editor: drag the end of a note to change its length. The steps after the bar show how
+  far notes are held, and so do lines in the arrangement.
+- MCP: `length` may reach past the bar; pattern and arrangement grids show held notes.
 
 ### Changed
 
-- Project format version 3. Version 2 files load unchanged and sound the same.
+- Project format version 4. Version 1, 2 and 3 files load unchanged and sound the same.
 - MCP schema (additive): `export_wav` accepts `mode` and reports `loop_frames`; instruments accept
   the new voices, `let_ring`, `humanize` and two more vibrato settings.
 - Notes that are cut because a track plays more than eight at once are now chosen by their real
   age after a loop has jumped back.
+- Changing the time settings fails only if a note would no longer start in its bar.
 
 ## [0.1.0] - 2026-10-26
 

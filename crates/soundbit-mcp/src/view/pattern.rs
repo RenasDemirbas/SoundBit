@@ -48,7 +48,8 @@ pub(crate) fn pattern_view(song: &Song, id: PatternId) -> Value {
 }
 
 /// One row per step. Each column is a voice lane: a note name where a note starts, `|` while
-/// it is held, `.` when silent. Chords use several lanes.
+/// it is held, `.` when silent. Chords use several lanes. If notes are held past the bar, a last
+/// row `>>` shows for how many steps.
 pub(crate) fn tracker_grid(pattern: &Pattern, steps_per_bar: u16) -> String {
     // Greedily assign each note to the first lane that is free at its start.
     let mut lane_ends: Vec<u32> = Vec::new();
@@ -77,14 +78,28 @@ pub(crate) fn tracker_grid(pattern: &Pattern, steps_per_bar: u16) -> String {
                 "|".clone_into(&mut cells[*lane]);
             }
         }
-        let _ = write!(grid, "{step:02} ");
-        for cell in cells {
-            let _ = write!(grid, "{cell:<CELL$}");
+        write_row(&mut grid, &format!("{step:02}"), &cells);
+    }
+    if pattern.end_step() > u32::from(steps_per_bar) {
+        let mut cells = vec![".".to_owned(); lanes];
+        for (lane, note) in placed {
+            let past = note.end().saturating_sub(u32::from(steps_per_bar));
+            if past > 0 {
+                cells[lane] = format!("+{past}");
+            }
         }
-        grid.truncate(grid.trim_end().len());
-        grid.push('\n');
+        write_row(&mut grid, ">>", &cells);
     }
     grid
+}
+
+fn write_row(grid: &mut String, label: &str, cells: &[String]) {
+    let _ = write!(grid, "{label} ");
+    for cell in cells {
+        let _ = write!(grid, "{cell:<CELL$}");
+    }
+    grid.truncate(grid.trim_end().len());
+    grid.push('\n');
 }
 
 #[cfg(test)]
@@ -104,6 +119,16 @@ mod tests {
             .expect("valid");
         let grid = tracker_grid(&pattern, 4);
         assert_eq!(grid, "00 C4   E4\n01 |    .\n02 G4   .\n03 .    .\n");
+    }
+
+    #[test]
+    fn grid_shows_how_far_notes_are_held() {
+        let mut pattern = Pattern::new("p", InstrumentId::new(1));
+        pattern
+            .set_notes(vec![note("C4", 0, 1), note("E4", 1, 9)])
+            .expect("valid");
+        let grid = tracker_grid(&pattern, 2);
+        assert_eq!(grid, "00 C4\n01 E4\n>> +8\n");
     }
 
     #[test]

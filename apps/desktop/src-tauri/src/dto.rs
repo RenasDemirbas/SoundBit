@@ -21,6 +21,8 @@ pub(crate) struct StateDto<'a> {
     /// Chip-profile channel name of each track, or `null` without a profile.
     channels: Vec<Option<&'static str>>,
     problems: Vec<String>,
+    /// Notes that sound beyond their bar, to show how far they reach.
+    held_notes: Vec<HeldNoteDto>,
     undo: Option<&'a str>,
     redo: Option<&'a str>,
     file: Option<String>,
@@ -55,12 +57,46 @@ impl<'a> StateDto<'a> {
                 .iter()
                 .map(ToString::to_string)
                 .collect(),
+            held_notes: held_notes(song),
             undo: editor.undo_label(),
             redo: editor.redo_label(),
             file: session.path().map(|path| path.display().to_string()),
             modified: session.is_modified(),
         }
     }
+}
+
+/// A note that is held over a bar line.
+#[derive(Debug, Serialize)]
+pub(crate) struct HeldNoteDto {
+    track: u32,
+    /// Bar of the clip the note belongs to.
+    bar: u16,
+    pattern: u32,
+    pitch: u8,
+    /// Where the note ends, in bars from the start of the song.
+    end: f64,
+}
+
+fn held_notes(song: &Song) -> Vec<HeldNoteDto> {
+    let steps_per_bar = f64::from(song.timing().steps_per_bar());
+    let mut held = Vec::new();
+    for (track, _) in song.tracks() {
+        let notes = song.placed_notes(track);
+        held.extend(
+            notes
+                .iter()
+                .filter(|note| note.held)
+                .map(|note| HeldNoteDto {
+                    track: track.get(),
+                    bar: note.bar,
+                    pattern: note.pattern.get(),
+                    pitch: note.note.pitch.get(),
+                    end: f64::from(note.end) / steps_per_bar,
+                }),
+        );
+    }
+    held
 }
 
 /// Audio device and MCP endpoint status.
