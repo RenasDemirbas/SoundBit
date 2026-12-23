@@ -51,9 +51,11 @@
 
   async function onPointerUp(): Promise<void> {
     if (!drag) return;
+    const ended = drag;
     const next = drag.existing && !drag.moved ? withoutSpan(pattern.pedal, drag.start) : spans;
     await set($state.snapshot(next));
-    drag = null;
+    // The next drag may have begun while this one was saved.
+    if (drag === ended) drag = null;
   }
 
   /** Presses the pedal once for the whole bar, or removes it. */
