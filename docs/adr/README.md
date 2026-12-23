@@ -16,6 +16,7 @@ decision, write a new ADR that supersedes the old one and update the old one's s
 | [0008](0008-seamless-loops.md) | Seamless loop export | Accepted |
 | [0009](0009-modal-voices-and-let-ring.md) | Modal voices and notes that ring | Proposed |
 | [0010](0010-piano-model.md) | Piano model | Proposed |
+| [0011](0011-humanize.md) | Humanized notes | Proposed |
 
 ## Template
 

@@ -47,6 +47,8 @@ writes appears in the editor as it happens, and every change can be undone.
 - **38 presets.** Orchestral strings, brass, flutes, piano, guitar, kalimba, choir and timpani, a
   drum kit, chip leads and basses, FM keys and effects, stored as plain JSON in
   [`assets/presets`](assets/presets).
+- **Humanized notes.** Small deviations in pitch, volume and timing per instrument, the same in
+  every render.
 - **Chip profiles.** Optionally keep a song within what an NES, Game Boy, Commodore 64 or
   Genesis could play: track count, voice types per channel and notes at once.
 - **An MCP server with 30 tools.** Agents create instruments, write whole patterns in one call,

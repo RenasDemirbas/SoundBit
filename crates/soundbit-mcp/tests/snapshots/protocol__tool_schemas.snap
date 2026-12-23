@@ -478,6 +478,42 @@ expression: summary
           },
           "type": "object"
         },
+        "HumanizeInput": {
+          "description": "Small deviations from note to note, like a player's. They depend only on the note's place in\nthe song, so every render sounds the same.",
+          "properties": {
+            "pitch_cents": {
+              "description": "Largest pitch deviation in cents, 0-50; 3-6 suits flute and strings. Leave a piano at 0.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "timing_ms": {
+              "description": "Longest delay of a note in milliseconds, 0-50; 8-20 sounds natural and loosens chords.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "volume_percent": {
+              "description": "Largest change of the velocity in percent, 0-50; 8-15 sounds natural.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
         "ModalModelInput": {
           "description": "Acoustic instrument of a modal voice.",
           "oneOf": [
@@ -878,6 +914,10 @@ expression: summary
         "filter": {
           "$ref": "#/$defs/FilterInput",
           "description": "Resonant filter."
+        },
+        "humanize": {
+          "$ref": "#/$defs/HumanizeInput",
+          "description": "Small deviations in pitch, volume and timing from note to note."
         },
         "let_ring": {
           "description": "true lets notes ring until they have died away, ignoring their written length: a sustain\npedal for piano, open strings for guitar and kalimba. Only for modal voices and\nenvelopes with sustain 0.",
@@ -1194,6 +1234,42 @@ expression: summary
           },
           "type": "object"
         },
+        "HumanizeInput": {
+          "description": "Small deviations from note to note, like a player's. They depend only on the note's place in\nthe song, so every render sounds the same.",
+          "properties": {
+            "pitch_cents": {
+              "description": "Largest pitch deviation in cents, 0-50; 3-6 suits flute and strings. Leave a piano at 0.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "timing_ms": {
+              "description": "Longest delay of a note in milliseconds, 0-50; 8-20 sounds natural and loosens chords.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "volume_percent": {
+              "description": "Largest change of the velocity in percent, 0-50; 8-15 sounds natural.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
         "ModalModelInput": {
           "description": "Acoustic instrument of a modal voice.",
           "oneOf": [
@@ -1594,6 +1670,10 @@ expression: summary
         "filter": {
           "$ref": "#/$defs/FilterInput",
           "description": "Resonant filter."
+        },
+        "humanize": {
+          "$ref": "#/$defs/HumanizeInput",
+          "description": "Small deviations in pitch, volume and timing from note to note."
         },
         "id": {
           "description": "Instrument id.",

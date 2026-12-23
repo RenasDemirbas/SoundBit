@@ -36,10 +36,10 @@ pub use instrument::{
     DutyCycle, Envelope, EnvelopeTime, FM_OPERATORS, Filter, FilterCutoff, FilterEnvelopeDepth,
     FilterMode, FilterResonance, FluteBreath, FluteBrightness, FlutePuff, FluteVoice, FmAlgorithm,
     FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate, FmReleaseRate, FmSustainLevel,
-    FmTotalLevel, FmVoice, Instrument, ModalBody, ModalBrightness, ModalDecay, ModalModel,
-    ModalStrike, ModalVoice, NoiseMode, PitchEnvelope, PitchSweep, Unison, UnisonDetune,
-    UnisonVoices, Vibrato, VibratoDepth, VibratoLoudness, VibratoRate, Voice, VoiceKind,
-    WAVETABLE_LEN, WaveLevel, Wavetable,
+    FmTotalLevel, FmVoice, Humanize, HumanizePitch, HumanizeTiming, HumanizeVolume, Instrument,
+    ModalBody, ModalBrightness, ModalDecay, ModalModel, ModalStrike, ModalVoice, NoiseMode,
+    PitchEnvelope, PitchSweep, Unison, UnisonDetune, UnisonVoices, Vibrato, VibratoDepth,
+    VibratoLoudness, VibratoRate, Voice, VoiceKind, WAVETABLE_LEN, WaveLevel, Wavetable,
 };
 pub use levels::{Level, Pan, Volume};
 pub use note::{Note, Velocity};

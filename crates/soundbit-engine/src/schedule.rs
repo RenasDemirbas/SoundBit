@@ -1,10 +1,11 @@
 //! Songs compiled into sample-accurate playback plans.
 
-use soundbit_core::{InstrumentId, Song, Track};
+use soundbit_core::{InstrumentId, Pattern, Song, Track, TrackId};
 use soundbit_dsp::ReverbParams;
 
 use crate::clock::StepClock;
 use crate::error::{EngineError, check_sample_rate};
+use crate::humanize::{self, NotePlace};
 use crate::patch::Patch;
 
 /// A note with absolute sample positions.
@@ -20,6 +21,8 @@ pub(crate) struct NoteEvent {
     pub(crate) pitch: u8,
     /// Velocity as a gain in `(0, 1]`.
     pub(crate) velocity: f32,
+    /// Deviation from the pitch in semitones.
+    pub(crate) detune: f64,
 }
 
 /// Everything one track plays, in start order.
@@ -87,15 +90,23 @@ impl Schedule {
             size: f32::from(room.size.get()) / 100.0,
             damping: f32::from(room.damping.get()) / 100.0,
         };
-        let tracks = song
-            .tracks()
-            .map(|(_, track)| plan_track(song, track, &clock, &instrument_ids))
-            .collect();
         let end = clock.sample_at(u64::from(song.length_bars()) * steps_per_bar);
         let loop_region = song.loop_range().map(|range| {
             let bar = |bar: u16| clock.sample_at(u64::from(bar) * steps_per_bar);
             (bar(range.start()), bar(range.end()))
         });
+        let planner = Planner {
+            song,
+            clock,
+            instrument_ids,
+            sample_rate,
+            end,
+            loop_region,
+        };
+        let tracks = song
+            .tracks()
+            .map(|(id, track)| planner.plan(id, track))
+            .collect();
 
         Ok(Self {
             sample_rate,
@@ -166,49 +177,77 @@ impl Schedule {
     }
 }
 
-fn plan_track(
-    song: &Song,
-    track: &Track,
-    clock: &StepClock,
-    instrument_ids: &[InstrumentId],
-) -> TrackPlan {
-    let settings = track.settings();
-    if settings.muted {
-        return TrackPlan {
-            gain: 0.0,
-            events: Vec::new(),
-        };
+/// Turns tracks into note events.
+struct Planner<'a> {
+    song: &'a Song,
+    clock: StepClock,
+    /// Instruments in the order of the patches.
+    instrument_ids: Vec<InstrumentId>,
+    sample_rate: u32,
+    end: u64,
+    loop_region: Option<(u64, u64)>,
+}
+
+impl Planner<'_> {
+    fn plan(&self, id: TrackId, track: &Track) -> TrackPlan {
+        let settings = track.settings();
+        if settings.muted {
+            return TrackPlan {
+                gain: 0.0,
+                events: Vec::new(),
+            };
+        }
+        let mut events = Vec::new();
+        for (bar, pattern_id) in track.clips() {
+            if let Some(pattern) = self.song.pattern(pattern_id) {
+                self.plan_clip(id, bar, pattern, &mut events);
+            }
+        }
+        // Clips come in bar order and notes in start order, but humanized notes may overtake
+        // each other.
+        events.sort_by_key(|event| event.on);
+        TrackPlan {
+            gain: f32::from(settings.volume.get()) / 100.0,
+            events,
+        }
     }
 
-    let steps_per_bar = u64::from(song.timing().steps_per_bar());
-    let mut events = Vec::new();
-    for (bar, pattern_id) in track.clips() {
-        let Some(pattern) = song.pattern(pattern_id) else {
-            continue;
+    fn plan_clip(&self, track: TrackId, bar: u16, pattern: &Pattern, events: &mut Vec<NoteEvent>) {
+        let Some(instrument) = self.song.instrument(pattern.instrument) else {
+            return;
         };
-        let Some(patch) = instrument_ids
+        let Some(patch) = self
+            .instrument_ids
             .iter()
             .position(|&id| id == pattern.instrument)
         else {
-            continue;
+            return;
         };
-        let bar_start = u64::from(bar) * steps_per_bar;
+        let bar_start = u64::from(bar) * u64::from(self.song.timing().steps_per_bar());
         for note in pattern.notes() {
-            let start = bar_start + u64::from(note.start);
-            events.push(NoteEvent {
-                on: clock.sample_at(start),
-                off: clock.sample_at(start + u64::from(note.length.get())),
+            let step = bar_start + u64::from(note.start);
+            let mut event = NoteEvent {
+                on: self.clock.sample_at(step),
+                off: self.clock.sample_at(step + u64::from(note.length.get())),
                 patch,
                 pitch: note.pitch.get(),
                 velocity: f32::from(note.velocity.get()) / 127.0,
-            });
+                detune: 0.0,
+            };
+            let place = NotePlace {
+                step,
+                track: track.get(),
+                pitch: event.pitch,
+            };
+            let section = humanize::section(event.on, self.loop_region, self.end);
+            humanize::apply(
+                &mut event,
+                instrument.humanize,
+                place,
+                section,
+                self.sample_rate,
+            );
+            events.push(event);
         }
-    }
-    // Clips come in bar order and notes in start order, but a stable sort keeps the invariant
-    // explicit.
-    events.sort_by_key(|event| event.on);
-    TrackPlan {
-        gain: f32::from(settings.volume.get()) / 100.0,
-        events,
     }
 }

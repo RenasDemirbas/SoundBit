@@ -15,10 +15,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the MCP tool `export_wav`.
 - Exported loops carry loop points in a `smpl` chunk, which Godot and most samplers read.
 - The loop region can be set in the desktop app's song settings.
-
-### Changed
-
-- MCP schema (additive): `export_wav` accepts `mode` and reports `loop_frames`.
 - Flute voice with velocity-dependent overtones, breath noise and a puff of air at the start of
   each note, in the editor and over MCP. New presets "Concert Flute" and "Ocarina"; the old
   "Flute" preset is unchanged.
@@ -31,10 +27,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `let_ring` for instruments: notes ignore their end and ring until they have died away, also
   across the end of a loop. Exports of such songs may last up to 20 seconds beyond the
   arrangement and fade out.
+- `humanize` for instruments: small deviations in pitch, volume and timing from note to note, for
+  every voice kind. They follow from the note's place in the song, so renders stay bit-exact
+  (ADR 0011).
 
 ### Changed
 
 - Project format version 3. Version 2 files load unchanged and sound the same.
+- MCP schema (additive): `export_wav` accepts `mode` and reports `loop_frames`; instruments accept
+  the new voices, `let_ring`, `humanize` and two more vibrato settings.
 - Notes that are cut because a track plays more than eight at once are now chosen by their real
   age after a loop has jumped back.
 

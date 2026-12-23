@@ -9,6 +9,7 @@
   import FilterControls from './FilterControls.svelte';
   import FluteControls from './FluteControls.svelte';
   import ModalControls from './ModalControls.svelte';
+  import HumanizeControls from './HumanizeControls.svelte';
   import ModulationControls from './ModulationControls.svelte';
 
   let { instrument }: { instrument: Instrument } = $props();
@@ -98,6 +99,10 @@
   <details>
     <summary>Pitch &amp; unison</summary>
     <ModulationControls {instrument} onchange={act} />
+  </details>
+  <details>
+    <summary>Humanize</summary>
+    <HumanizeControls humanize={instrument.humanize} onchange={(humanize) => act({ humanize })} />
   </details>
 </div>
 

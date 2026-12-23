@@ -15,6 +15,7 @@
 mod clock;
 mod engine;
 mod error;
+mod humanize;
 mod looping;
 mod meter;
 mod patch;

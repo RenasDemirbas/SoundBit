@@ -18,6 +18,7 @@ pub(crate) fn instrument_view(song: &Song, id: InstrumentId) -> Value {
     let vibrato = instrument.vibrato;
     let unison = instrument.unison;
     let filter = instrument.filter;
+    let humanize = instrument.humanize;
     json!({
         "id": id.get(),
         "name": instrument.name,
@@ -47,6 +48,11 @@ pub(crate) fn instrument_view(song: &Song, id: InstrumentId) -> Value {
         "pan": instrument.pan.get(),
         "reverb_send_percent": instrument.reverb_send.get(),
         "let_ring": instrument.let_ring,
+        "humanize": {
+            "pitch_cents": humanize.pitch.get(),
+            "volume_percent": humanize.volume.get(),
+            "timing_ms": humanize.timing.get(),
+        },
         "used_by_patterns": used_by,
     })
 }

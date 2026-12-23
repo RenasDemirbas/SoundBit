@@ -4,6 +4,7 @@ mod envelope;
 mod filter;
 mod flute;
 mod fm;
+mod humanize;
 mod modal;
 mod modulation;
 mod unison;
@@ -19,6 +20,7 @@ pub use fm::{
     FM_OPERATORS, FmAlgorithm, FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate, FmReleaseRate,
     FmSustainLevel, FmTotalLevel, FmVoice,
 };
+pub use humanize::{Humanize, HumanizePitch, HumanizeTiming, HumanizeVolume};
 pub use modal::{ModalBody, ModalBrightness, ModalDecay, ModalModel, ModalStrike, ModalVoice};
 pub use modulation::{
     PitchEnvelope, PitchSweep, Vibrato, VibratoDepth, VibratoLoudness, VibratoRate,
@@ -69,6 +71,9 @@ pub struct Instrument {
     /// sounds that do die away: modal voices, and envelopes with a sustain level of 0.
     #[serde(default)]
     pub let_ring: bool,
+    /// Small deviations from note to note.
+    #[serde(default)]
+    pub humanize: Humanize,
 }
 
 impl Instrument {
@@ -86,6 +91,7 @@ impl Instrument {
             pan: Pan::default(),
             reverb_send: ReverbSend::default(),
             let_ring: false,
+            humanize: Humanize::default(),
         }
     }
 }

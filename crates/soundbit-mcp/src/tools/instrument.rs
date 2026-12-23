@@ -11,7 +11,8 @@ use soundbit_app::{Created, Outcome, PresetLibrary, Session};
 use super::{ToolResult, attempt, created, refuse};
 use crate::SoundBitServer;
 use crate::input::{
-    EnvelopeInput, FilterInput, PitchEnvelopeInput, UnisonInput, VibratoInput, VoiceInput, optional,
+    EnvelopeInput, FilterInput, HumanizeInput, PitchEnvelopeInput, UnisonInput, VibratoInput,
+    VoiceInput, optional,
 };
 use crate::view::instrument_view;
 
@@ -45,6 +46,9 @@ pub(crate) struct InstrumentSettingsInput {
     /// pedal for piano, open strings for guitar and kalimba. Only for modal voices and
     /// envelopes with sustain 0.
     let_ring: Option<bool>,
+    /// Small deviations in pitch, volume and timing from note to note.
+    #[serde(default)]
+    humanize: HumanizeInput,
 }
 
 impl InstrumentSettingsInput {
@@ -59,6 +63,7 @@ impl InstrumentSettingsInput {
             pan: optional(self.pan)?,
             reverb_send: optional(self.reverb_send_percent)?,
             let_ring: self.let_ring,
+            humanize: self.humanize.to_changes()?,
             ..InstrumentChanges::default()
         })
     }

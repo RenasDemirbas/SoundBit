@@ -90,6 +90,9 @@ impl Voice {
     pub(crate) fn start(&mut self, patch: &Patch, event: &NoteEvent, sample_rate: f64, clock: u64) {
         let unison = &patch.unison;
         self.hz = note_frequency(event.pitch);
+        if event.detune != 0.0 {
+            self.hz *= semitone_ratio(event.detune);
+        }
         self.sample_rate = sample_rate;
         self.layer_count = unison.layers.clamp(1, MAX_UNISON);
         self.layer_ratios = unison.ratios;
