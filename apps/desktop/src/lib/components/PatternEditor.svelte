@@ -5,6 +5,7 @@
   import { editor } from '../stores/editor.svelte';
   import { transport } from '../stores/transport.svelte';
   import Segmented from '../ui/Segmented.svelte';
+  import PedalRow from './PedalRow.svelte';
 
   const LENGTHS = [1, 2, 4, 8, 16].map((steps) => ({
     value: steps,
@@ -111,6 +112,7 @@
     </div>
     <div class="scroll" bind:this={scroller} bind:clientWidth={width}>
       <canvas bind:this={canvas} onclick={onClick}></canvas>
+      <PedalRow {pattern} {grid} stepsPerBar={editorState?.steps_per_bar ?? 16} />
     </div>
   {:else}
     <p class="muted empty">Create or select a pattern to edit its notes.</p>

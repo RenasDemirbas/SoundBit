@@ -10,8 +10,8 @@ use soundbit_app::command::{
     TimingChanges, TrackChanges, TrackCommand,
 };
 use soundbit_app::model::{
-    ChipProfile, Instrument, InstrumentId, ModelError, Pattern, PatternId, PitchClass, Scale,
-    ScaleKind, Song, TrackId, TrackSettings, Voice,
+    ChipProfile, Instrument, InstrumentId, ModelError, Pattern, PatternId, PedalSpan, PitchClass,
+    Scale, ScaleKind, Song, TrackId, TrackSettings, Voice,
 };
 
 use instrument::InstrumentUpdate;
@@ -53,6 +53,11 @@ pub(crate) enum Action {
         semitones: i32,
     },
     ToggleNote(NoteToggle),
+    /// Replaces the times at which the sustain pedal is down in a pattern.
+    SetPedal {
+        pattern: u32,
+        spans: Vec<PedalSpan>,
+    },
     AddTrack {
         name: String,
     },
@@ -139,6 +144,9 @@ impl Action {
                 PatternCommand::Transpose(pattern(id), semitones).into()
             }
             Self::ToggleNote(toggle) => toggle.into_command(song)?,
+            Self::SetPedal { pattern: id, spans } => {
+                PatternCommand::SetPedal(pattern(id), spans).into()
+            }
             Self::AddTrack { name } => TrackCommand::Add(TrackSettings::new(name)).into(),
             Self::UpdateTrack(update) => update.into_command()?,
             Self::RemoveTrack { id } => TrackCommand::Remove(TrackId::new(id)).into(),
@@ -237,6 +245,14 @@ mod tests {
         ));
         let json = r#"{"kind": "add_instrument", "name": "Lead", "voice": {"type": "pulse", "duty": "quarter"}}"#;
         assert!(serde_json::from_str::<Action>(json).is_ok());
+    }
+
+    #[test]
+    fn pedal_spans_deserialize() {
+        let json = r#"{"kind": "set_pedal", "pattern": 1, "spans": [{"start": 0, "length": 24}]}"#;
+        let action: Action = serde_json::from_str(json).expect("valid action");
+        assert!(action.into_command(&Song::new("t")).is_ok());
+        assert!(serde_json::from_str::<Action>(&json.replace("24", "0")).is_err());
     }
 
     #[test]
