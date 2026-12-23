@@ -214,6 +214,33 @@ async fn errors_tell_the_agent_what_to_fix() {
 }
 
 #[tokio::test]
+async fn volume_curves_shape_a_track() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(&client, "track_add", json!({"name": "Strings"})).await;
+    let points = json!({"id": 1, "points": [
+        {"bar": 2, "percent": 100}, {"bar": 0, "step": 8, "percent": 30}
+    ]});
+    let track = ok(&client, "track_set_volume_curve", points).await;
+    assert_eq!(track["change"], "AI: Change volume curve of track 1");
+    let curve = json!([
+        {"bar": 0, "step": 8, "percent": 30}, {"bar": 2, "step": 0, "percent": 100}
+    ]);
+    assert_eq!(track["volume_curve"], curve);
+
+    let wrong = json!({"id": 1, "points": [{"bar": 0, "percent": 120}]});
+    let message = fails(&client, "track_set_volume_curve", wrong).await;
+    assert!(message.starts_with("points[0]: level must be"), "{message}");
+    ok(&client, "track_update", json!({"id": 1, "volume": 90})).await;
+    let song = ok(&client, "song_get", json!({})).await;
+    assert_eq!(song["tracks"][0]["volume_curve"], curve);
+    ok(&client, "history_undo", json!({})).await;
+    ok(&client, "history_undo", json!({})).await;
+    let song = ok(&client, "song_get", json!({})).await;
+    assert_eq!(song["tracks"][0]["volume_curve"], json!([]));
+}
+
+#[tokio::test]
 async fn presets_and_sound_shaping() {
     let dir = tempfile::tempdir().expect("temp dir");
     let client = connect(dir.path()).await;
@@ -342,6 +369,6 @@ async fn tool_schemas_are_stable() {
             })
         })
         .collect();
-    assert_eq!(summary.len(), 30);
+    assert_eq!(summary.len(), 31);
     insta::assert_json_snapshot!("tool_schemas", summary);
 }

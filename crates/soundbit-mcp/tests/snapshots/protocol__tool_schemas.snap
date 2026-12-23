@@ -1,6 +1,5 @@
 ---
 source: crates/soundbit-mcp/tests/protocol.rs
-assertion_line: 349
 expression: summary
 ---
 [
@@ -2124,6 +2123,68 @@ expression: summary
       "type": "object"
     },
     "name": "track_remove"
+  },
+  {
+    "annotations": null,
+    "description": "Replaces a track's volume curve: points in percent of its volume with straight lines in between. It also shapes notes that are already sounding, so held strings can swell. Without points the volume is constant.",
+    "input_schema": {
+      "$defs": {
+        "VolumePointInput": {
+          "description": "A place in the song at which a level is reached.",
+          "properties": {
+            "bar": {
+              "description": "Bar, counted from 0. The bar after the last one is allowed, to end a fade there.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "percent": {
+              "description": "Level in percent of the track's volume, 0-100.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "step": {
+              "default": 0,
+              "description": "Step within the bar, counted from 0. Defaults to 0.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bar",
+            "percent"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "description": "Track id.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points": {
+          "description": "All points, in any order. `[]` removes the curve.",
+          "items": {
+            "$ref": "#/$defs/VolumePointInput"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "points"
+      ],
+      "type": "object"
+    },
+    "name": "track_set_volume_curve"
   },
   {
     "annotations": null,
