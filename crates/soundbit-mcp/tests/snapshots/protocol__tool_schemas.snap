@@ -467,7 +467,7 @@ expression: summary
             },
             {
               "const": "piano",
-              "description": "Piano, A0-C8. `let_ring` is its sustain pedal.",
+              "description": "Piano, A0-C8. Use `pattern_set_pedal` for its sustain pedal.",
               "type": "string"
             }
           ]
@@ -1120,7 +1120,7 @@ expression: summary
             },
             {
               "const": "piano",
-              "description": "Piano, A0-C8. `let_ring` is its sustain pedal.",
+              "description": "Piano, A0-C8. Use `pattern_set_pedal` for its sustain pedal.",
               "type": "string"
             }
           ]
@@ -1697,7 +1697,7 @@ expression: summary
     "annotations": {
       "readOnlyHint": true
     },
-    "description": "Returns a pattern's notes, a tracker grid (one row per step; note names where notes start, '|' while held, '.' when silent; chords use several columns) and where it is placed.",
+    "description": "Returns a pattern's notes, a tracker grid (one row per step; note names where notes start, '|' while held, '.' when silent; chords use several columns; an extra last column 'ped' shows the sustain pedal: '*' where it goes down, '|' while down) and where it is placed.",
     "input_schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1856,6 +1856,78 @@ expression: summary
       "type": "object"
     },
     "name": "pattern_set_notes"
+  },
+  {
+    "annotations": null,
+    "description": "Sets when the sustain pedal is down in one or more patterns, replacing their old pedal: notes that end meanwhile ring on until it is lifted. With only `ids`, the pedal is renewed at the start of every bar. Lift it wherever the harmony changes. No effect on instruments with let_ring.",
+    "input_schema": {
+      "$defs": {
+        "PedalInput": {
+          "description": "A time during which the pedal is down.",
+          "properties": {
+            "length": {
+              "description": "Steps until it is lifted. May reach past the end of the bar.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start": {
+              "description": "Step at which the pedal goes down, counted from 0. Must be inside the bar.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "start",
+            "length"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "change_at": {
+          "description": "Steps at which the pedal is lifted and pressed again. It stays down in between and until\nthe end of the bar. `[0]` renews it every bar and is the default; `[0, 8]` changes it in\nthe middle of a 16-step bar as well.",
+          "items": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ids": {
+          "description": "Pattern ids; all of them get the same pedal.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "spans": {
+          "description": "Exact times at which the pedal is down, instead of `change_at`. `[]` removes the pedal.",
+          "items": {
+            "$ref": "#/$defs/PedalInput"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "type": "object"
+    },
+    "name": "pattern_set_pedal"
   },
   {
     "annotations": null,

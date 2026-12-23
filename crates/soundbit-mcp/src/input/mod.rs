@@ -6,11 +6,13 @@
 
 mod choice;
 mod note;
+mod pedal;
 mod shaping;
 mod voice;
 
 pub(crate) use choice::Choice;
 pub(crate) use note::{NoteInput, NoteRef, notes};
+pub(crate) use pedal::{PedalInput, changes_at, spans};
 pub(crate) use shaping::{FilterInput, PitchEnvelopeInput, UnisonInput, VibratoInput};
 pub(crate) use voice::{EnvelopeInput, VoiceInput};
 

@@ -16,7 +16,7 @@ writes appears in the editor as it happens, and every change can be undone.
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-9BBC0F.svg)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-stable-306230)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-306230)
-![MCP tools](https://img.shields.io/badge/MCP%20tools-30-9BBC0F)
+![MCP tools](https://img.shields.io/badge/MCP%20tools-31-9BBC0F)
 ![Platforms](https://img.shields.io/badge/Linux%20·%20Windows%20·%20macOS-0F380F)
 
 **[Install](#install)** · **[What you get](#what-you-get)** · **[AI agents](#compose-with-an-ai-agent)** ·
@@ -48,7 +48,7 @@ writes appears in the editor as it happens, and every change can be undone.
   FM keys and effects, stored as plain JSON in [`assets/presets`](assets/presets).
 - **Chip profiles.** Optionally keep a song within what an NES, Game Boy, Commodore 64 or
   Genesis could play: track count, voice types per channel and notes at once.
-- **An MCP server with 30 tools.** Agents create instruments, write whole patterns in one call,
+- **An MCP server with 31 tools.** Agents create instruments, write whole patterns in one call,
   lay out a full arrangement in another, render to WAV and get the level of every track back, so
   they can balance a mix they cannot hear.
 - **Bit-exact audio.** The same song renders to the same samples on every platform. No sound

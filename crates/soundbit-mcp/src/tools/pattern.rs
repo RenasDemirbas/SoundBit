@@ -7,11 +7,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use soundbit_app::command::{PatternChanges, PatternCommand};
 use soundbit_app::model::{InstrumentId, Pattern, PatternId};
-use soundbit_app::{Created, Outcome, Session};
+use soundbit_app::{Command, Created, Outcome, Session};
 
 use super::{ToolResult, attempt, created, refuse, reply};
 use crate::SoundBitServer;
-use crate::input::{NoteInput, NoteRef, notes};
+use crate::input::{NoteInput, NoteRef, PedalInput, changes_at, notes, spans};
 use crate::view::pattern_view;
 
 /// A new pattern: one bar of notes for one instrument.
@@ -62,6 +62,19 @@ pub(crate) struct PatternRemoveNotesInput {
     notes: Vec<NoteRef>,
 }
 
+/// The sustain pedal for one or more patterns.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct PatternPedalInput {
+    /// Pattern ids; all of them get the same pedal.
+    ids: Vec<u32>,
+    /// Steps at which the pedal is lifted and pressed again. It stays down in between and until
+    /// the end of the bar. `[0]` renews it every bar and is the default; `[0, 8]` changes it in
+    /// the middle of a 16-step bar as well.
+    change_at: Option<Vec<u16>>,
+    /// Exact times at which the pedal is down, instead of `change_at`. `[]` removes the pedal.
+    spans: Option<Vec<PedalInput>>,
+}
+
 /// A transposition.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct PatternTransposeInput {
@@ -110,7 +123,8 @@ impl SoundBitServer {
     #[tool(
         description = "Returns a pattern's notes, a tracker grid (one row per step; note names \
                        where notes start, '|' while held, '.' when silent; chords use several \
-                       columns) and where it is placed.",
+                       columns; an extra last column 'ped' shows the sustain pedal: '*' where it \
+                       goes down, '|' while down) and where it is placed.",
         annotations(read_only_hint = true)
     )]
     fn pattern_get(&self, Parameters(input): Parameters<PatternIdInput>) -> ToolResult {
@@ -169,6 +183,36 @@ impl SoundBitServer {
                 .collect::<Result<Vec<_>, _>>()
         );
         self.apply(PatternCommand::RemoveNotes(id, keys), show(id))
+    }
+
+    #[tool(
+        description = "Sets when the sustain pedal is down in one or more patterns, replacing \
+                       their old pedal: notes that end meanwhile ring on until it is lifted. \
+                       With only `ids`, the pedal is renewed at the start of every bar. Lift it \
+                       wherever the harmony changes. No effect on instruments with let_ring."
+    )]
+    fn pattern_set_pedal(&self, Parameters(input): Parameters<PatternPedalInput>) -> ToolResult {
+        let steps_per_bar = self.session().song().timing().steps_per_bar();
+        let pedal = attempt!(match (&input.change_at, &input.spans) {
+            (Some(_), Some(_)) => Err("give either `change_at` or `spans`, not both".to_owned()),
+            (_, Some(exact)) => spans(exact),
+            (Some(steps), None) => changes_at(steps, steps_per_bar),
+            (None, None) => changes_at(&[0], steps_per_bar),
+        });
+        let ids: Vec<_> = input.ids.iter().copied().map(PatternId::new).collect();
+        let command = |&id: &PatternId| Command::from(PatternCommand::SetPedal(id, pedal.clone()));
+        let command = match &ids[..] {
+            [] => return refuse("`ids` is empty: name at least one pattern"),
+            [id] => command(id),
+            ids => Command::Batch {
+                label: format!("Change pedal of {} patterns", ids.len()),
+                commands: ids.iter().map(command).collect(),
+            },
+        };
+        self.apply(command, move |session, _| {
+            let views = ids.iter().map(|&id| pattern_view(session.song(), id));
+            json!({"patterns": views.collect::<Vec<_>>()})
+        })
     }
 
     #[tool(description = "Moves every note of a pattern up or down by a number of semitones.")]

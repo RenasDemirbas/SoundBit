@@ -115,7 +115,7 @@ impl SoundBitServer {
     fn export_wav(&self, Parameters(input): Parameters<ExportWavInput>) -> ToolResult {
         let path = attempt!(self.workspace().resolve(&input.path, "wav"));
         let session = self.session();
-        let seconds = session.song().length_seconds();
+        let seconds = session.song().playing_seconds();
         if seconds == 0.0 {
             return refuse(
                 "the song is empty: place patterns on tracks with arrangement_place first",

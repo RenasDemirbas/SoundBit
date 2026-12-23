@@ -214,6 +214,54 @@ async fn errors_tell_the_agent_what_to_fix() {
 }
 
 #[tokio::test]
+async fn the_pedal_changes_per_bar_or_exactly() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(
+        &client,
+        "instrument_add_preset",
+        json!({"preset": "felt_piano"}),
+    )
+    .await;
+    for name in ["A", "B"] {
+        let pattern = json!({
+            "name": name, "instrument_id": 1,
+            "notes": [{"note": "C4", "start": 0, "length": 2}]
+        });
+        ok(&client, "pattern_create", pattern).await;
+    }
+    let both = ok(&client, "pattern_set_pedal", json!({"ids": [1, 2]})).await;
+    for pattern in both["patterns"].as_array().expect("list") {
+        assert_eq!(pattern["pedal"], json!([{"start": 0, "length": 16}]));
+    }
+    let undone = ok(&client, "history_undo", json!({})).await;
+    assert_eq!(undone["undone"], "AI: Change pedal of 2 patterns");
+
+    let halves = json!({"ids": [1], "change_at": [0, 8]});
+    let view = &ok(&client, "pattern_set_pedal", halves).await["patterns"][0];
+    let grid = view["grid"].as_str().expect("grid");
+    assert!(grid.contains("\n08 .    *\n"), "{grid}");
+    let exact = json!({"ids": [1], "spans": [{"start": 4, "length": 20}]});
+    ok(&client, "pattern_set_pedal", exact).await;
+    let pattern = ok(&client, "pattern_get", json!({"id": 1})).await;
+    assert_eq!(pattern["pedal"], json!([{"start": 4, "length": 20}]));
+
+    let overlapping = json!({"ids": [1], "spans": [
+        {"start": 0, "length": 9}, {"start": 8, "length": 4}
+    ]});
+    let message = fails(&client, "pattern_set_pedal", overlapping).await;
+    assert!(message.contains("end that one at step 8"), "{message}");
+    ok(
+        &client,
+        "pattern_set_pedal",
+        json!({"ids": [1], "spans": []}),
+    )
+    .await;
+    let pattern = ok(&client, "pattern_get", json!({"id": 1})).await;
+    assert_eq!(pattern["pedal"], json!([]));
+}
+
+#[tokio::test]
 async fn presets_and_sound_shaping() {
     let dir = tempfile::tempdir().expect("temp dir");
     let client = connect(dir.path()).await;
@@ -342,6 +390,6 @@ async fn tool_schemas_are_stable() {
             })
         })
         .collect();
-    assert_eq!(summary.len(), 30);
+    assert_eq!(summary.len(), 31);
     insta::assert_json_snapshot!("tool_schemas", summary);
 }
