@@ -5,7 +5,10 @@ use rmcp::{tool, tool_router};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use soundbit_app::command::{MetaChanges, ReverbChanges, SongCommand, TimingChanges};
-use soundbit_app::model::{ChipProfile, LoopRange, PitchClass, Scale, ScaleKind, Song};
+use soundbit_app::model::{
+    Bpm, ChipProfile, LoopRange, PitchClass, Scale, ScaleKind, Song, SongPosition, TempoChange,
+    TempoPoint,
+};
 use soundbit_app::{Command, Session};
 
 use super::{ToolResult, attempt, refuse, reply};
@@ -22,7 +25,7 @@ pub(crate) struct SongUpdateInput {
     author: Option<String>,
     /// Free-form description.
     description: Option<String>,
-    /// Tempo in beats per minute, 20-400.
+    /// Tempo in beats per minute, 20-400. Applies up to the first tempo point (`song_set_tempo`).
     bpm: Option<u16>,
     /// Grid resolution: steps per beat, 1-16 (4 = sixteenth notes). Fails if existing notes
     /// would no longer fit in a bar.
@@ -109,6 +112,38 @@ impl SongUpdateInput {
     }
 }
 
+/// A place in the song at which a tempo is reached.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct TempoPointInput {
+    /// Bar, counted from 0. The bar after the last one is allowed, to end a glide there.
+    bar: u16,
+    /// Step within the bar, counted from 0. Defaults to 0.
+    #[serde(default)]
+    step: u16,
+    /// Tempo in beats per minute, 20-400.
+    bpm: u16,
+    /// "jump" (default) starts the tempo here; "glide" moves to it evenly from the previous
+    /// point, or from the start of the song.
+    change: Option<Choice<TempoChange>>,
+}
+
+/// The tempo changes of the song.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct SongTempoInput {
+    /// All tempo points, in any order. `[]` removes them.
+    points: Vec<TempoPointInput>,
+}
+
+impl TempoPointInput {
+    fn to_point(&self) -> Result<TempoPoint, String> {
+        Ok(TempoPoint {
+            at: SongPosition::new(self.bar, self.step),
+            bpm: Bpm::new(self.bpm).map_err(|error| error.to_string())?,
+            change: self.change.map_or(TempoChange::Jump, |change| change.0),
+        })
+    }
+}
+
 /// Settings for a new song.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct SongNewInput {
@@ -150,6 +185,23 @@ impl SoundBitServer {
             commands,
         };
         self.apply(command, |session, _| song_view(session, self.workspace()))
+    }
+
+    #[tool(
+        description = "Replaces the song's tempo points, at which the tempo jumps or glides to a \
+                       new value: ritardando, accelerando, a slower section. Before the first \
+                       point the song's bpm applies."
+    )]
+    fn song_set_tempo(&self, Parameters(input): Parameters<SongTempoInput>) -> ToolResult {
+        let points = input.points.iter().enumerate().map(|(index, point)| {
+            point
+                .to_point()
+                .map_err(|error| format!("points[{index}]: {error}"))
+        });
+        let points = attempt!(points.collect::<Result<Vec<_>, _>>());
+        self.apply(SongCommand::SetTempoPoints(points), |session, _| {
+            song_view(session, self.workspace())
+        })
     }
 
     #[tool(

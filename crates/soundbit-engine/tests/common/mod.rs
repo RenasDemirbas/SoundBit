@@ -13,8 +13,8 @@ use soundbit_core::{
     Bpm, DutyCycle, EnvelopeTime, Filter, FilterCutoff, FilterEnvelopeDepth, FilterMode,
     FilterResonance, FmMultiple, FmOperator, FmTotalLevel, FmVoice, Instrument, ModalModel,
     ModalVoice, NoiseMode, Note, Pattern, PedalSpan, PitchEnvelope, PitchSweep, Reverb, ReverbSend,
-    RoomSize, Song, Swing, TimeSettings, TrackSettings, Unison, UnisonDetune, UnisonVoices,
-    Vibrato, VibratoDepth, VibratoRate, Voice, Wavetable,
+    RoomSize, Song, SongPosition, Swing, TempoChange, TempoPoint, TimeSettings, TrackSettings,
+    Unison, UnisonDetune, UnisonVoices, Vibrato, VibratoDepth, VibratoRate, Voice, Wavetable,
 };
 
 fn note(name: &str, start: u16, length: u16) -> Note {
@@ -275,6 +275,24 @@ pub(crate) fn pedal_song() -> Song {
             song.place_clip(track, bar, pattern).expect("valid clip");
         }
     }
+    song
+}
+
+/// The showcase song with a tempo that jumps, speeds up and slows down again.
+pub(crate) fn tempo_song() -> Song {
+    let mut song = showcase_song();
+    let point = |bar, step, bpm, change| TempoPoint {
+        at: SongPosition::new(bar, step),
+        bpm: Bpm::new(bpm).expect("in range"),
+        change,
+    };
+    song.set_tempo_points(vec![
+        point(0, 4, 97, TempoChange::Jump),
+        point(0, 12, 211, TempoChange::Glide),
+        point(1, 0, 180, TempoChange::Jump),
+        point(1, 15, 64, TempoChange::Glide),
+    ])
+    .expect("valid points");
     song
 }
 

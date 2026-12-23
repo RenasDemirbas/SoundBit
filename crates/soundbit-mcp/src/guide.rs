@@ -2,7 +2,8 @@
 
 use serde_json::{Value, json};
 use soundbit_app::model::limits::{
-    MAX_BARS, MAX_HOLD_BARS, MAX_INSTRUMENTS, MAX_NOTES_PER_PATTERN, MAX_PATTERNS, MAX_TRACKS,
+    MAX_BARS, MAX_HOLD_BARS, MAX_INSTRUMENTS, MAX_NOTES_PER_PATTERN, MAX_PATTERNS,
+    MAX_TEMPO_POINTS, MAX_TRACKS,
 };
 use soundbit_app::model::{ChipProfile, ScaleKind};
 
@@ -29,6 +30,8 @@ ring on until it is lifted. For a piano, change it with every chord. Instruments
 always ring and ignore it.
 - Tracks are lanes. Placing a pattern on a track at a bar creates a clip; each bar of a track \
 holds at most one pattern. Reuse patterns across bars for repetition.
+- The tempo is song-wide. song_set_tempo adds points at which it jumps or glides to another \
+value, e.g. a ritardando in the last two bars.
 - An optional chip profile (nes, game_boy, c64, genesis) limits tracks, voices per track and \
 notes at once (1 per track). Changes that break the profile are rejected with an explanation.
 
@@ -47,6 +50,7 @@ pub(crate) fn reference() -> Value {
             "held_notes": "A note held past its bar keeps its envelope and vibrato running, plays along with the next clips of its track, and ends where the same pitch starts again on the track, at the loop end, or at its written length. Rests in the next bars do not stop it.",
             "velocity": "1-127, default 100.",
         },
+        "tempo": "song_update bpm sets the tempo up to the first tempo point. song_set_tempo replaces all points. change 'jump': the new tempo starts at the point; 'glide': the tempo moves evenly from the previous point (or the song start) and arrives at the point. Slowing down over the last 2 of 32 bars: [{bar: 30, bpm: 90}, {bar: 32, bpm: 60, change: glide}]. For a seamless loop, return to the tempo of the loop start at its end.",
         "voices": {
             "pulse": {"params": {"duty": ["eighth", "quarter", "half", "three_quarters"]}, "use": "NES/Game Boy leads and harmonies; quarter is the classic lead."},
             "triangle": {"params": {}, "use": "NES-style stepped triangle; basslines."},
@@ -91,6 +95,7 @@ pub(crate) fn reference() -> Value {
             "notes_per_pattern": MAX_NOTES_PER_PATTERN,
             "bars": MAX_BARS,
             "bars_a_note_can_be_held": MAX_HOLD_BARS,
+            "tempo_points": MAX_TEMPO_POINTS,
             "bpm": "20-400",
             "steps_per_beat": "1-16",
             "beats_per_bar": "1-16",

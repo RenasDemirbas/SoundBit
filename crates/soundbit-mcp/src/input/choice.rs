@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use soundbit_app::model::{ChipProfile, DutyCycle, FilterMode, NoiseMode, ScaleKind};
+use soundbit_app::model::{ChipProfile, DutyCycle, FilterMode, NoiseMode, ScaleKind, TempoChange};
 
 /// A domain enum whose variants an agent picks by name.
 pub(crate) trait Choices: Copy + Serialize + DeserializeOwned + 'static {
@@ -32,6 +32,13 @@ impl<T: Choices> JsonSchema for Choice<T> {
             .filter_map(|choice| serde_json::to_value(choice).ok())
             .collect();
         json_schema!({ "type": "string", "enum": names })
+    }
+}
+
+impl Choices for TempoChange {
+    const NAME: &'static str = "TempoChange";
+    fn all() -> &'static [Self] {
+        &Self::ALL
     }
 }
 

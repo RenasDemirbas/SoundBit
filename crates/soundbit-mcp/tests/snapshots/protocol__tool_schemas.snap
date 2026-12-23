@@ -2368,6 +2368,79 @@ expression: summary
   },
   {
     "annotations": null,
+    "description": "Replaces the song's tempo points, at which the tempo jumps or glides to a new value: ritardando, accelerando, a slower section. Before the first point the song's bpm applies.",
+    "input_schema": {
+      "$defs": {
+        "TempoChange": {
+          "enum": [
+            "jump",
+            "glide"
+          ],
+          "type": "string"
+        },
+        "TempoPointInput": {
+          "description": "A place in the song at which a tempo is reached.",
+          "properties": {
+            "bar": {
+              "description": "Bar, counted from 0. The bar after the last one is allowed, to end a glide there.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bpm": {
+              "description": "Tempo in beats per minute, 20-400.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "change": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TempoChange"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "\"jump\" (default) starts the tempo here; \"glide\" moves to it evenly from the previous\npoint, or from the start of the song."
+            },
+            "step": {
+              "default": 0,
+              "description": "Step within the bar, counted from 0. Defaults to 0.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bar",
+            "bpm"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "points": {
+          "description": "All tempo points, in any order. `[]` removes them.",
+          "items": {
+            "$ref": "#/$defs/TempoPointInput"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "type": "object"
+    },
+    "name": "song_set_tempo"
+  },
+  {
+    "annotations": null,
     "description": "Changes song-wide settings: title, author, tempo, grid, swing, key and scale, chip profile, loop region or reverb room. Only the given fields change; all changes are one undo step.",
     "input_schema": {
       "$defs": {
@@ -2421,7 +2494,7 @@ expression: summary
           ]
         },
         "bpm": {
-          "description": "Tempo in beats per minute, 20-400.",
+          "description": "Tempo in beats per minute, 20-400. Applies up to the first tempo point (`song_set_tempo`).",
           "format": "uint16",
           "maximum": 65535,
           "minimum": 0,

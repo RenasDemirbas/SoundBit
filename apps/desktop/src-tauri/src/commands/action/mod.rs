@@ -11,7 +11,7 @@ use soundbit_app::command::{
 };
 use soundbit_app::model::{
     ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, PedalSpan,
-    PitchClass, Scale, ScaleKind, Song, TrackId, TrackSettings, Voice,
+    PitchClass, Scale, ScaleKind, Song, TempoPoint, TrackId, TrackSettings, Voice,
 };
 
 use instrument::InstrumentUpdate;
@@ -22,6 +22,10 @@ use note::{NoteResize, NoteToggle};
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum Action {
     UpdateSong(SongSettings),
+    /// Replaces the points at which the tempo changes.
+    SetTempoPoints {
+        points: Vec<TempoPoint>,
+    },
     AddInstrument {
         name: String,
         voice: Voice,
@@ -119,6 +123,7 @@ impl Action {
         let pattern = PatternId::new;
         Ok(match self {
             Self::UpdateSong(settings) => settings.into_command(song)?,
+            Self::SetTempoPoints { points } => SongCommand::SetTempoPoints(points).into(),
             Self::AddInstrument { name, voice } => {
                 InstrumentCommand::Add(Instrument::new(name, voice)).into()
             }
@@ -287,6 +292,15 @@ mod tests {
         let action: Action = serde_json::from_str(json).expect("valid action");
         assert!(action.into_command(&Song::new("t")).is_ok());
         assert!(serde_json::from_str::<Action>(&json.replace("24", "0")).is_err());
+    }
+
+    #[test]
+    fn tempo_points_deserialize() {
+        let json = r#"{"kind": "set_tempo_points",
+            "points": [{"bar": 2, "step": 4, "bpm": 90, "change": "glide"}]}"#;
+        let action: Action = serde_json::from_str(json).expect("valid action");
+        assert!(action.into_command(&Song::new("t")).is_ok());
+        assert!(serde_json::from_str::<Action>(&json.replace("90", "900")).is_err());
     }
 
     #[test]

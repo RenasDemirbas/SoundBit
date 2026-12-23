@@ -43,6 +43,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `let_ring` ignore it.
 - Pattern editor: a pedal row below the notes. MCP tool `pattern_set_pedal`, which renews the pedal
   once per bar unless told otherwise.
+- Tempo changes within a song (ADR 0014): points at which the tempo jumps or glides to a new value.
+  Swing, loops, seeking, the play head and the length in seconds follow it exactly.
+- Tempo track above the arrangement: click to add a point, drag to move it.
+- MCP tool `song_set_tempo`; `soundbit info` lists the tempo points.
 
 ### Changed
 

@@ -1,5 +1,5 @@
 //! Version 4 lets notes sound beyond the end of their bar and adds the sustain pedal (`pedal`) to
-//! patterns.
+//! patterns and tempo changes (`tempo_points`) to songs.
 //!
 //! The new fields are optional and default to "off", so a version 3 song loads unchanged and
 //! sounds exactly as before. Older builds reject notes that reach over the bar line and would

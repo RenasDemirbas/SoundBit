@@ -15,7 +15,7 @@ mod common;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use common::{held_song, pedal_song, shaped_song, showcase_song};
+use common::{held_song, pedal_song, shaped_song, showcase_song, tempo_song};
 use soundbit_core::LoopRange;
 use soundbit_engine::{Engine, Schedule};
 
@@ -67,7 +67,13 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 #[test]
 fn process_never_allocates() {
-    for song in [showcase_song(), shaped_song(), held_song(), pedal_song()] {
+    for song in [
+        showcase_song(),
+        shaped_song(),
+        held_song(),
+        pedal_song(),
+        tempo_song(),
+    ] {
         let schedule = Schedule::compile(&song, 48_000).expect("valid rate");
         let mut engine = Engine::new(schedule);
         engine.enable_metering();

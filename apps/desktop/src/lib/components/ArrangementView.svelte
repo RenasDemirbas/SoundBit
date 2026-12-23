@@ -8,20 +8,25 @@
   import { transport } from '../stores/transport.svelte';
   import ArrangementCorner from './ArrangementCorner.svelte';
   import ArrangementRuler from './ArrangementRuler.svelte';
+  import TempoHead from './TempoHead.svelte';
+  import TempoTrack from './TempoTrack.svelte';
   import TrackHeader from './TrackHeader.svelte';
 
   /** Empty bars shown after the last clip, so there is room to extend the song. */
   const SPARE_BARS = 8;
+  const TEMPO_HEIGHT = 44;
 
   let canvas = $state<HTMLCanvasElement>();
   let hover = $state<Cell | null>(null);
+  let tempoPoint = $state<number | null>(null);
   const editorState = $derived(editor.state);
   const song = $derived(editorState?.song);
   const tracks = $derived(song?.tracks ?? []);
   const held = $derived(editorState?.held_notes ?? []);
   /** Bars in use, counting those in which only a held note sounds. */
   const usedBars = $derived(Math.max(editorState?.length_bars ?? 0, ...held.map((note) => Math.ceil(note.end))));
-  const bars = $derived(Math.max(usedBars + SPARE_BARS, 16));
+  const lastTempoBar = $derived(song?.tempo_points.at(-1)?.bar ?? 0);
+  const bars = $derived(Math.max(usedBars + SPARE_BARS, lastTempoBar + 1, 16));
   const grid = $derived(arrangementGrid(bars, tracks.length));
 
   const colorOf = (instrument: number): string =>
@@ -87,12 +92,15 @@
     const cell = cellAt(grid, event.offsetX, event.offsetY);
     if (cell?.column !== hover?.column || cell?.row !== hover?.row) hover = cell;
   }
-
 </script>
 
 <section class="panel arrangement">
   <div class="scroll">
-    <div class="layout" style:grid-template-columns={`var(--head-width) ${bars * BAR_WIDTH}px`}>
+    <div
+      class="layout"
+      style:grid-template-columns={`var(--head-width) ${bars * BAR_WIDTH}px`}
+      style:--tempo-height={`${TEMPO_HEIGHT}px`}
+    >
       <div class="corner"><ArrangementCorner trackCount={tracks.length} /></div>
       <div class="ruler">
         <ArrangementRuler
@@ -103,6 +111,19 @@
           onplay={(bar) => void transport.play(bar)}
         />
       </div>
+      {#if song}
+        <div class="corner tempo"><TempoHead {song} bind:selected={tempoPoint} /></div>
+        <div class="ruler tempo">
+          <TempoTrack
+            {song}
+            stepsPerBar={editorState?.steps_per_bar ?? 16}
+            {bars}
+            barWidth={BAR_WIDTH}
+            height={TEMPO_HEIGHT}
+            bind:selected={tempoPoint}
+          />
+        </div>
+      {/if}
       <div class="heads">
         {#each tracks as track, index (track.id)}
           <TrackHeader {track} channel={editorState?.channels[index] ?? null} color={trackColor(track)} />
@@ -140,7 +161,7 @@
 
   .layout {
     display: grid;
-    grid-template-rows: 30px auto;
+    grid-template-rows: 30px var(--tempo-height) auto;
     width: max-content;
   }
 
@@ -160,6 +181,10 @@
     background: var(--ruler-bg);
   }
 
+  .tempo {
+    top: 30px;
+  }
+
   .heads {
     position: sticky;
     left: 0;
@@ -176,5 +201,4 @@
     padding: 10px;
     margin: 0;
   }
-
 </style>

@@ -15,8 +15,8 @@ use soundbit_app::command::{
 use soundbit_app::model::{
     Bpm, ChipProfile, DutyCycle, EnvelopeTime, FilterCutoff, FilterMode, Instrument, InstrumentId,
     Level, LoopRange, ModelError, Note, Pattern, PatternId, PedalSpan, Pitch, PitchSweep,
-    ReverbSend, RoomSize, Scale, ScaleKind, Song, TrackId, TrackSettings, UnisonVoices,
-    VibratoDepth, Voice, Volume,
+    ReverbSend, RoomSize, Scale, ScaleKind, Song, SongPosition, TempoChange, TempoPoint, TrackId,
+    TrackSettings, UnisonVoices, VibratoDepth, Voice, Volume,
 };
 use soundbit_app::{Command, CommandError, Created, Editor, Origin, ProfilePolicy, Session};
 
@@ -144,6 +144,12 @@ fn song_commands() -> Vec<Command> {
             bpm: Some(Bpm::new(90).expect("ok")),
             ..Default::default()
         })
+        .into(),
+        SongCommand::SetTempoPoints(vec![TempoPoint {
+            at: SongPosition::new(2, 0),
+            bpm: Bpm::new(60).expect("ok"),
+            change: TempoChange::Glide,
+        }])
         .into(),
         SongCommand::SetScale(Scale::new(
             "A".parse().expect("ok"),

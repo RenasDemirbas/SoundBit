@@ -159,9 +159,18 @@ export interface Track {
   clips: Clip[];
 }
 
+/** `glide` moves evenly from the previous point to this one, `jump` changes at the point. */
+export interface TempoPoint {
+  bar: number;
+  step: number;
+  bpm: number;
+  change: 'jump' | 'glide';
+}
+
 export interface Song {
   meta: { title: string; author: string; description: string };
   timing: { bpm: number; steps_per_beat: number; beats_per_bar: number; swing: number };
+  tempo_points: TempoPoint[];
   scale: { root: number; kind: ScaleKind };
   chip_profile: ChipProfile;
   reverb: { size: number; damping: number };
@@ -241,6 +250,7 @@ export type Action =
       loop_end?: number;
       clear_loop?: boolean;
     }
+  | { kind: 'set_tempo_points'; points: TempoPoint[] }
   | { kind: 'add_instrument'; name: string; voice: Voice }
   | { kind: 'add_preset'; preset: string }
   | ({ kind: 'update_instrument'; id: number } & InstrumentChanges)

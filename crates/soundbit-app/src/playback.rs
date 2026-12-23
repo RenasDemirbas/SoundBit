@@ -74,7 +74,7 @@ impl Playback {
 
     /// Playback position in bars (fractional), while playing.
     pub fn position_bars(&self) -> Option<f64> {
-        let positions = self.positions.filter(|_| self.is_playing())?;
+        let positions = self.positions.as_ref().filter(|_| self.is_playing())?;
         Some(positions.bars_at(self.control.position()))
     }
 
