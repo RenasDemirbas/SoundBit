@@ -1,14 +1,11 @@
 // The tempo curve: where the tempo changes, and how to draw and edit it.
 
 import type { TempoPoint } from '../ipc/types';
+import { positionAt, stepOf } from './position';
 
 /** Slowest and fastest tempo of the song model. */
 export const MIN_BPM = 20;
 export const MAX_BPM = 400;
-
-/** Steps from the start of the song to a point. */
-export const stepOf = (point: { bar: number; step: number }, stepsPerBar: number): number =>
-  point.bar * stepsPerBar + point.step;
 
 /** The tempo at a step. `bpm` applies before the first point; points are sorted. */
 export function tempoAt(points: TempoPoint[], bpm: number, stepsPerBar: number, step: number): number {
@@ -49,12 +46,6 @@ export function tempoCorners(
   return corners;
 }
 
-/** `points` with one more. If its place is taken, it replaces the point there. */
-export function withPoint(points: TempoPoint[], point: TempoPoint): TempoPoint[] {
-  const others = points.filter((other) => other.bar !== point.bar || other.step !== point.step);
-  return [...others, point].sort((a, b) => a.bar - b.bar || a.step - b.step);
-}
-
 /** A point moved by some steps and beats per minute, snapped to a multiple of `snap` steps. */
 export function movedPoint(
   point: TempoPoint,
@@ -62,11 +53,9 @@ export function movedPoint(
   stepsPerBar: number,
   snap: number,
 ): TempoPoint {
-  const step = Math.max(0, Math.round((stepOf(point, stepsPerBar) + by.steps) / snap) * snap);
   return {
     ...point,
-    bar: Math.floor(step / stepsPerBar),
-    step: step % stepsPerBar,
+    ...positionAt(stepOf(point, stepsPerBar) + by.steps, stepsPerBar, snap),
     bpm: Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(point.bpm + by.bpm))),
   };
 }

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { BAR_WIDTH, TRACK_HEIGHT } from '../canvas/arrangement';
   import type { Track, VolumePoint } from '../ipc/types';
-  import { curveCorners, pointAt, withPoint } from '../music/volumeCurve';
+  import { withPoint } from '../music/position';
+  import { curveCorners, pointAt } from '../music/volumeCurve';
   import { editor } from '../stores/editor.svelte';
 
   interface Props {

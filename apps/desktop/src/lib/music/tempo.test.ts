@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TempoPoint } from '../ipc/types';
-import { movedPoint, tempoAt, tempoCorners, tempoRange, withPoint } from './tempo';
+import { withPoint } from './position';
+import { movedPoint, tempoAt, tempoCorners, tempoRange } from './tempo';
 
 const point = (bar: number, step: number, bpm: number, change: 'jump' | 'glide'): TempoPoint => ({
   bar,

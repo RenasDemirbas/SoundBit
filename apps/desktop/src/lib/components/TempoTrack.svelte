@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Song, TempoPoint } from '../ipc/types';
-  import { movedPoint, stepOf, tempoAt, tempoCorners, tempoRange, withPoint } from '../music/tempo';
+  import { stepOf, withPoint } from '../music/position';
+  import { movedPoint, tempoAt, tempoCorners, tempoRange } from '../music/tempo';
   import { editor } from '../stores/editor.svelte';
 
   interface Props {

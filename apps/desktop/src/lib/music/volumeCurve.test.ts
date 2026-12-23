@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { curveCorners, levelAt, pointAt, withPoint } from './volumeCurve';
+import { withPoint } from './position';
+import { curveCorners, levelAt, pointAt } from './volumeCurve';
 
 const points = [
   { bar: 1, step: 0, percent: 40 },
