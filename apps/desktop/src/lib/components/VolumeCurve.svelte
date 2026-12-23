@@ -61,10 +61,12 @@
 
   async function onPointerUp(): Promise<void> {
     if (!drag) return;
+    const ended = drag;
     const { from, now } = drag;
     const same = from?.bar === now.bar && from.step === now.step && from.percent === now.percent;
     if (!same) await save($state.snapshot(points));
-    drag = null;
+    // The next drag may have begun while this one was saved.
+    if (drag === ended) drag = null;
   }
 
   function onContextMenu(event: MouseEvent): void {
@@ -107,6 +109,7 @@
     left: 0;
     pointer-events: none;
     touch-action: none;
+    user-select: none;
   }
 
   svg.editing {
