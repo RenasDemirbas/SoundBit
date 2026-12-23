@@ -5,7 +5,7 @@
 
 use soundbit_core::{
     ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, Removed,
-    Reverb, Scale, Song, SongMeta, TimeSettings, Track, TrackId, TrackSettings,
+    Reverb, Scale, Song, SongMeta, TimeSettings, Track, TrackId, TrackSettings, VolumePoint,
 };
 
 /// An entity created by a command.
@@ -38,6 +38,7 @@ pub(crate) enum Edit {
     RestorePattern(Removed<PatternId, Pattern>),
     AddTrack(TrackSettings),
     TrackSettings(TrackId, TrackSettings),
+    VolumeCurve(TrackId, Vec<VolumePoint>),
     RemoveTrack(TrackId),
     RestoreTrack(Removed<TrackId, Track>),
     /// Places a pattern at a bar, or clears the bar when `pattern` is `None`.
@@ -140,6 +141,9 @@ impl Edit {
                 id,
                 song.set_track_settings(id, settings)?,
             )),
+            Self::VolumeCurve(id, points) => {
+                undo(Self::VolumeCurve(id, song.set_volume_curve(id, points)?))
+            }
             Self::RemoveTrack(id) => undo(Self::RestoreTrack(song.remove_track(id)?)),
             Self::RestoreTrack(removed) => Applied::restored(
                 removed,
