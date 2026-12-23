@@ -5,7 +5,9 @@
 
 use schemars::JsonSchema;
 use serde::Deserialize;
-use soundbit_app::command::{FilterChanges, PitchEnvelopeChanges, UnisonChanges, VibratoChanges};
+use soundbit_app::command::{
+    FilterChanges, HumanizeChanges, PitchEnvelopeChanges, UnisonChanges, VibratoChanges,
+};
 use soundbit_app::model::{FilterMode, VibratoRate};
 
 use super::{Choice, optional};
@@ -52,6 +54,28 @@ impl VibratoInput {
             depth: optional(self.depth_cents)?,
             rate: self.rate_hz.map(rate).transpose()?,
             delay: optional(self.delay_ms)?,
+        })
+    }
+}
+
+/// Small deviations from note to note, like a player's. They depend only on the note's place in
+/// the song, so every render sounds the same.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+pub(crate) struct HumanizeInput {
+    /// Largest pitch deviation in cents, 0-50; 3-6 suits flute and strings. Leave a piano at 0.
+    pitch_cents: Option<u8>,
+    /// Largest change of the velocity in percent, 0-50; 8-15 sounds natural.
+    volume_percent: Option<u8>,
+    /// Longest delay of a note in milliseconds, 0-50; 8-20 sounds natural and loosens chords.
+    timing_ms: Option<u8>,
+}
+
+impl HumanizeInput {
+    pub(crate) fn to_changes(&self) -> Result<HumanizeChanges, String> {
+        Ok(HumanizeChanges {
+            pitch: optional(self.pitch_cents)?,
+            volume: optional(self.volume_percent)?,
+            timing: optional(self.timing_ms)?,
         })
     }
 }

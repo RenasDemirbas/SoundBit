@@ -11,7 +11,9 @@ mod voice;
 
 pub(crate) use choice::Choice;
 pub(crate) use note::{NoteInput, NoteRef, notes};
-pub(crate) use shaping::{FilterInput, PitchEnvelopeInput, UnisonInput, VibratoInput};
+pub(crate) use shaping::{
+    FilterInput, HumanizeInput, PitchEnvelopeInput, UnisonInput, VibratoInput,
+};
 pub(crate) use voice::{EnvelopeInput, VoiceInput};
 
 use soundbit_app::model::ModelError;

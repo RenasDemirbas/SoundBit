@@ -12,7 +12,9 @@ mod track;
 
 pub use instrument::{EnvelopeChanges, InstrumentChanges, InstrumentCommand};
 pub use pattern::{NoteKey, PatternChanges, PatternCommand};
-pub use shaping::{FilterChanges, PitchEnvelopeChanges, UnisonChanges, VibratoChanges};
+pub use shaping::{
+    FilterChanges, HumanizeChanges, PitchEnvelopeChanges, UnisonChanges, VibratoChanges,
+};
 pub use song::{MetaChanges, ReverbChanges, SongCommand, TimingChanges};
 pub use track::{TrackChanges, TrackCommand};
 

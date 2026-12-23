@@ -3,6 +3,7 @@
 mod envelope;
 mod filter;
 mod fm;
+mod humanize;
 mod modulation;
 mod unison;
 mod voice;
@@ -16,6 +17,7 @@ pub use fm::{
     FM_OPERATORS, FmAlgorithm, FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate, FmReleaseRate,
     FmSustainLevel, FmTotalLevel, FmVoice,
 };
+pub use humanize::{Humanize, HumanizePitch, HumanizeTiming, HumanizeVolume};
 pub use modulation::{PitchEnvelope, PitchSweep, Vibrato, VibratoDepth, VibratoRate};
 pub use unison::{Unison, UnisonDetune, UnisonVoices};
 pub use voice::{DutyCycle, NoiseMode, Voice, VoiceKind};
@@ -58,6 +60,9 @@ pub struct Instrument {
     /// Share of the sound sent into the song's reverb.
     #[serde(default)]
     pub reverb_send: ReverbSend,
+    /// Small deviations from note to note.
+    #[serde(default)]
+    pub humanize: Humanize,
 }
 
 impl Instrument {
@@ -74,6 +79,7 @@ impl Instrument {
             volume: Volume::default(),
             pan: Pan::default(),
             reverb_send: ReverbSend::default(),
+            humanize: Humanize::default(),
         }
     }
 }

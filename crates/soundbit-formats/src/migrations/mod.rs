@@ -5,11 +5,12 @@
 //! result like a current file, with the same validation.
 
 mod v1_to_v2;
+mod v2_to_v3;
 
 use serde_json::Value;
 
 /// Migration from version `index + 1` to `index + 2`.
-const STEPS: [fn(&mut Value); 1] = [v1_to_v2::migrate];
+const STEPS: [fn(&mut Value); 2] = [v1_to_v2::migrate, v2_to_v3::migrate];
 
 /// Oldest format version that can still be loaded.
 pub(crate) const OLDEST_VERSION: u32 = 1;

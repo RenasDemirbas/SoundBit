@@ -62,6 +62,7 @@ pub(crate) fn reference() -> Value {
             "vibrato": "depth_cents 0-100, rate_hz 0.1-20, delay_ms. Strings/flute: 10-20 cents, 5-6 Hz, 150-300 ms delay.",
             "unison": "voices 1-4, detune_cents 0-50 (outermost copies). Strings: 3 voices, 12-15 cents. Supersaw: 4 voices, 25 cents. Noise ignores it.",
             "filter": "mode off/low_pass/high_pass/band_pass, cutoff_hz 20-20000, resonance_percent 0-100, envelope_semitones -72..72 (cutoff follows the amplitude envelope). Soft strings: saw + low_pass 3000. Acid bass: low_pass 300, resonance 75, envelope 40.",
+            "humanize": "pitch_cents, volume_percent, timing_ms, each 0-50: small deviations from note to note, the same in every render. Acoustic instruments: volume 10, timing 12; pitch 3-5 for winds and strings only.",
             "reverb": "reverb_send_percent 0-100 per instrument into one shared room; song_update reverb_size and reverb_damping shape the room. Orchestral: room 60-80, sends 25-50; keep kicks and basses dry.",
         },
         "presets": "Call preset_list for ready-made instruments; their descriptions say which octaves or drum notes to use.",

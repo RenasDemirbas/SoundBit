@@ -80,6 +80,13 @@ export interface Filter {
   envelope_depth: number;
 }
 
+/** Largest deviations from note to note: `pitch` in cents, `volume` in percent, `timing` in ms. */
+export interface Humanize {
+  pitch: number;
+  volume: number;
+  timing: number;
+}
+
 export interface Instrument {
   id: number;
   name: string;
@@ -92,6 +99,7 @@ export interface Instrument {
   volume: number;
   pan: number;
   reverb_send: number;
+  humanize: Humanize;
 }
 
 export interface Note {
@@ -214,4 +222,5 @@ export interface InstrumentChanges {
   volume?: number;
   pan?: number;
   reverb_send?: number;
+  humanize?: Humanize;
 }

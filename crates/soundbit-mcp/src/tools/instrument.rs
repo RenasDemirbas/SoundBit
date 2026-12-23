@@ -11,7 +11,8 @@ use soundbit_app::{Created, Outcome, PresetLibrary, Session};
 use super::{ToolResult, attempt, created, refuse};
 use crate::SoundBitServer;
 use crate::input::{
-    EnvelopeInput, FilterInput, PitchEnvelopeInput, UnisonInput, VibratoInput, VoiceInput, optional,
+    EnvelopeInput, FilterInput, HumanizeInput, PitchEnvelopeInput, UnisonInput, VibratoInput,
+    VoiceInput, optional,
 };
 use crate::view::instrument_view;
 
@@ -41,6 +42,9 @@ pub(crate) struct InstrumentSettingsInput {
     /// Share sent to the song's reverb in percent, 0-100; 20-50 places an instrument in a
     /// room, 0 keeps it dry (kicks and basses usually stay dry).
     reverb_send_percent: Option<u8>,
+    /// Small deviations in pitch, volume and timing from note to note.
+    #[serde(default)]
+    humanize: HumanizeInput,
 }
 
 impl InstrumentSettingsInput {
@@ -54,6 +58,7 @@ impl InstrumentSettingsInput {
             volume: optional(self.volume)?,
             pan: optional(self.pan)?,
             reverb_send: optional(self.reverb_send_percent)?,
+            humanize: self.humanize.to_changes()?,
             ..InstrumentChanges::default()
         })
     }
