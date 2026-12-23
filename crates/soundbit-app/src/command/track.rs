@@ -1,6 +1,6 @@
 //! Track and arrangement commands.
 
-use soundbit_core::{ModelError, PatternId, Song, TrackId, TrackSettings, Volume};
+use soundbit_core::{ModelError, PatternId, Song, TrackId, TrackSettings, Volume, VolumePoint};
 
 use crate::CommandError;
 use crate::edit::Edit;
@@ -33,6 +33,8 @@ pub enum TrackCommand {
     Add(TrackSettings),
     /// Change a track's settings.
     Update(TrackId, TrackChanges),
+    /// Replace a track's volume curve; an empty list keeps its volume constant.
+    SetVolumeCurve(TrackId, Vec<VolumePoint>),
     /// Remove a track and its clips.
     Remove(TrackId),
     /// Place a pattern on several bars of a track, replacing what was there.
@@ -58,6 +60,7 @@ impl TrackCommand {
         match self {
             Self::Add(settings) => format!("Add track \"{}\"", settings.name),
             Self::Update(id, _) => format!("Edit {id}"),
+            Self::SetVolumeCurve(id, _) => format!("Change volume curve of {id}"),
             Self::Remove(id) => format!("Remove {id}"),
             Self::PlaceClips {
                 track,
@@ -77,6 +80,7 @@ impl TrackCommand {
                 let track = song.track(id).ok_or(ModelError::UnknownTrack(id))?;
                 Edit::TrackSettings(id, changes.applied_to(track.settings()))
             }
+            Self::SetVolumeCurve(id, points) => Edit::VolumeCurve(id, points),
             Self::Remove(id) => Edit::RemoveTrack(id),
             Self::PlaceClips {
                 track,

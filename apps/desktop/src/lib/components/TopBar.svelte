@@ -10,18 +10,9 @@
   import Popover from '../ui/Popover.svelte';
   import SongSettings from './SongSettings.svelte';
   import TransportControls from './TransportControls.svelte';
+  import { fileMenu } from './fileMenu';
 
   const song = $derived(editor.song);
-  const fileMenu: MenuEntry[] = [
-    { label: 'New song', shortcut: 'Mod+N', action: () => void editor.newSong() },
-    { label: 'Open…', shortcut: 'Mod+O', action: () => void editor.open() },
-    null,
-    { label: 'Save', shortcut: 'Mod+S', action: () => void editor.save() },
-    { label: 'Save as…', shortcut: 'Mod+Shift+S', action: () => void editor.save(true) },
-    null,
-    { label: 'Export WAV…', shortcut: 'Mod+E', action: () => void editor.exportWav() },
-  ];
-
   const themeMenu: MenuEntry[] = $derived(
     THEMES.map((option) => ({
       label: option.name,
@@ -45,7 +36,7 @@
 <header class="top-bar">
   <div class="side">
     <span class="logo" title="SoundBit"><BrandMark size={30} /></span>
-    <Menu label="File" items={fileMenu} />
+    <Menu label="File" items={fileMenu()} />
     <div class="title">
       <input
         value={song?.meta.title ?? ''}

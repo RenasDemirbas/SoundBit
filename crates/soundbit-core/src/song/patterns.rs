@@ -1,7 +1,7 @@
 //! Pattern operations on [`Song`].
 
 use super::{Song, check_capacity};
-use crate::limits::{MAX_NOTES_PER_PATTERN, MAX_PATTERNS};
+use crate::limits::{MAX_HOLD_BARS, MAX_NOTES_PER_PATTERN, MAX_PATTERNS, MAX_PEDAL_BARS};
 use crate::{ModelError, Pattern, PatternId, Removed};
 
 impl Song {
@@ -97,8 +97,10 @@ impl Song {
     /// # Errors
     ///
     /// Returns [`ModelError::UnknownInstrument`] if its instrument does not exist,
-    /// [`ModelError::LimitReached`] if it has too many notes, and
-    /// [`ModelError::NoteOutsideBar`] if a note does not fit in one bar.
+    /// [`ModelError::LimitReached`] if it has too many notes,
+    /// [`ModelError::NoteOutsideBar`] or [`ModelError::PedalOutsideBar`] if a note or a pedal span
+    /// does not start in the bar, and [`ModelError::NoteTooLong`] if a note is held for more than
+    /// [`MAX_HOLD_BARS`](crate::limits::MAX_HOLD_BARS).
     pub fn check_pattern(&self, pattern: &Pattern) -> Result<(), ModelError> {
         if !self.instruments.contains(pattern.instrument) {
             return Err(ModelError::UnknownInstrument(pattern.instrument));
@@ -110,17 +112,45 @@ impl Song {
             });
         }
         let steps_per_bar = self.timing.steps_per_bar();
-        match pattern
-            .notes()
-            .iter()
-            .find(|note| note.end() > u32::from(steps_per_bar))
-        {
-            Some(note) => Err(ModelError::NoteOutsideBar {
+        check_pedal(pattern, steps_per_bar)?;
+        check_notes(pattern, steps_per_bar)
+    }
+}
+
+/// Checks that every note starts in a bar of `steps_per_bar` steps and is not held for too long.
+pub(super) fn check_notes(pattern: &Pattern, steps_per_bar: u16) -> Result<(), ModelError> {
+    let max = u32::from(steps_per_bar) * u32::from(MAX_HOLD_BARS);
+    for note in pattern.notes() {
+        if note.start >= steps_per_bar {
+            return Err(ModelError::NoteOutsideBar {
+                start: note.start,
+                steps_per_bar,
+            });
+        }
+        if u32::from(note.length.get()) > max {
+            return Err(ModelError::NoteTooLong {
                 start: note.start,
                 length: note.length.get(),
-                steps_per_bar,
-            }),
-            None => Ok(()),
+                max,
+            });
         }
+    }
+    Ok(())
+}
+
+/// Checks that every pedal span starts in a bar of `steps_per_bar` steps and is not too long.
+pub(super) fn check_pedal(pattern: &Pattern, steps_per_bar: u16) -> Result<(), ModelError> {
+    let max = u32::from(steps_per_bar) * u32::from(MAX_PEDAL_BARS);
+    match pattern
+        .pedal()
+        .iter()
+        .find(|span| span.start >= steps_per_bar || u32::from(span.length.get()) > max)
+    {
+        Some(span) => Err(ModelError::PedalOutsideBar {
+            start: span.start,
+            length: span.length.get(),
+            steps_per_bar,
+        }),
+        None => Ok(()),
     }
 }

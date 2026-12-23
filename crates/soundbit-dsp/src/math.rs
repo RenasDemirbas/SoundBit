@@ -122,6 +122,34 @@ pub fn semitone_ratio(semitones: f64) -> f64 {
     exp2(semitones / 12.0)
 }
 
+/// Square root, accurate to the last bits.
+///
+/// Halving the exponent gives a first guess within 6 %; every Newton step doubles the number of
+/// correct digits.
+pub fn sqrt(x: f64) -> f64 {
+    if x <= 0.0 {
+        return 0.0;
+    }
+    let mut root = f64::from_bits((x.to_bits() >> 1) + (1_023_u64 << 51));
+    for _ in 0..5 {
+        root = 0.5 * (root + x / root);
+    }
+    root
+}
+
+/// `log2(1000)`: a fall by 60 dB in octaves of amplitude.
+const OCTAVES_PER_60_DB: f64 = 9.965_784_284_662_087;
+
+/// Gain per sample of a sound that fades by 60 dB within `seconds`.
+pub fn decay_per_sample(seconds: f64, sample_rate: f64) -> f64 {
+    let samples = seconds * sample_rate;
+    if samples > 0.0 {
+        exp2(-OCTAVES_PER_60_DB / samples)
+    } else {
+        0.0
+    }
+}
+
 /// Level above which [`soft_clip`] starts to compress.
 const SOFT_CLIP_KNEE: f32 = 0.8;
 
@@ -217,6 +245,25 @@ mod tests {
         assert!(close(semitone_ratio(12.0), 2.0, 1e-12));
         assert!(close(semitone_ratio(-24.0), 0.25, 1e-12));
         assert!(close(semitone_ratio(7.0), SEMITONE_RATIOS[7], 1e-9));
+    }
+
+    #[test]
+    fn sqrt_matches_std_closely() {
+        for i in 1..=2_000 {
+            let x = f64::from(i) * f64::from(i) * 1e-5 * f64::from(i);
+            assert!(close(sqrt(x), x.sqrt(), x.sqrt() * 1e-14), "sqrt({x})");
+        }
+        assert!(close(sqrt(4.0), 2.0, 0.0));
+        assert!(close(sqrt(0.0), 0.0, 0.0));
+        assert!(close(sqrt(-1.0), 0.0, 0.0));
+    }
+
+    #[test]
+    fn decay_reaches_60_db_in_time() {
+        let gain = decay_per_sample(0.5, 48_000.0);
+        let level = (0..24_000).fold(1.0, |level, _| level * gain);
+        assert!(close(level, 1e-3, 1e-8), "{level}");
+        assert!(close(decay_per_sample(0.0, 48_000.0), 0.0, 0.0));
     }
 
     #[test]

@@ -1,9 +1,9 @@
 //! Partial changes to an instrument's sound shaping. `None` keeps the current value.
 
 use soundbit_core::{
-    EnvelopeTime, Filter, FilterCutoff, FilterEnvelopeDepth, FilterMode, FilterResonance,
-    PitchEnvelope, PitchSweep, Unison, UnisonDetune, UnisonVoices, Vibrato, VibratoDepth,
-    VibratoRate,
+    EnvelopeTime, Filter, FilterCutoff, FilterEnvelopeDepth, FilterMode, FilterResonance, Humanize,
+    HumanizePitch, HumanizeTiming, HumanizeVolume, PitchEnvelope, PitchSweep, Unison, UnisonDetune,
+    UnisonVoices, Vibrato, VibratoDepth, VibratoLoudness, VibratoRate,
 };
 
 /// Changes to the pitch envelope.
@@ -34,6 +34,10 @@ pub struct VibratoChanges {
     pub rate: Option<VibratoRate>,
     /// New delay.
     pub delay: Option<EnvelopeTime>,
+    /// New fade-in time.
+    pub fade: Option<EnvelopeTime>,
+    /// New loudness movement.
+    pub loudness: Option<VibratoLoudness>,
 }
 
 impl VibratoChanges {
@@ -43,6 +47,8 @@ impl VibratoChanges {
             depth: self.depth.unwrap_or(current.depth),
             rate: self.rate.unwrap_or(current.rate),
             delay: self.delay.unwrap_or(current.delay),
+            fade: self.fade.unwrap_or(current.fade),
+            loudness: self.loudness.unwrap_or(current.loudness),
         }
     }
 }
@@ -87,6 +93,28 @@ impl FilterChanges {
             cutoff: self.cutoff.unwrap_or(current.cutoff),
             resonance: self.resonance.unwrap_or(current.resonance),
             envelope_depth: self.envelope_depth.unwrap_or(current.envelope_depth),
+        }
+    }
+}
+
+/// Changes to the deviations from note to note.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HumanizeChanges {
+    /// New deviation of the pitch.
+    pub pitch: Option<HumanizePitch>,
+    /// New deviation of the velocity.
+    pub volume: Option<HumanizeVolume>,
+    /// New longest delay.
+    pub timing: Option<HumanizeTiming>,
+}
+
+impl HumanizeChanges {
+    /// The deviations with these changes applied.
+    pub fn applied_to(self, current: Humanize) -> Humanize {
+        Humanize {
+            pitch: self.pitch.unwrap_or(current.pitch),
+            volume: self.volume.unwrap_or(current.volume),
+            timing: self.timing.unwrap_or(current.timing),
         }
     }
 }

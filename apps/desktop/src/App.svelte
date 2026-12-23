@@ -3,6 +3,7 @@
 
   import ArrangementView from './lib/components/ArrangementView.svelte';
   import InstrumentPanel from './lib/components/InstrumentPanel.svelte';
+  import LevelsDialog from './lib/components/LevelsDialog.svelte';
   import PatternEditor from './lib/components/PatternEditor.svelte';
   import PatternPanel from './lib/components/PatternPanel.svelte';
   import StatusBar from './lib/components/StatusBar.svelte';
@@ -45,9 +46,19 @@
       void editor.exportWav();
     }
   }
+
+  /** Escape deselects the pattern, unless it closes a menu or leaves a text field. Runs before
+   * the menus see the key, while an open one can still be found. */
+  function onEscape(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    const target = event.target;
+    if (target instanceof HTMLInputElement && !['range', 'checkbox'].includes(target.type)) return;
+    if (document.querySelector('[role="menu"], [role="dialog"]')) return;
+    editor.deselectPattern();
+  }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onkeydowncapture={onEscape} />
 
 <div class="app">
   <TopBar />
@@ -67,6 +78,7 @@
   {/if}
   <StatusBar />
 </div>
+{#if editor.showLevels}<LevelsDialog />{/if}
 
 <style>
   .app {

@@ -1,5 +1,6 @@
 //! Command-line arguments.
 
+use std::ops::Range;
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
@@ -24,6 +25,28 @@ pub(crate) enum Command {
         /// Sample rate in hertz.
         #[arg(long, default_value_t = 48_000)]
         sample_rate: u32,
+        /// Render the loop region (or the whole song) as a seamless loop with loop points.
+        #[arg(long = "loop")]
+        looping: bool,
+        /// Keep everything before the loop in the file, so it starts with the intro.
+        #[arg(long, requires = "looping")]
+        intro: bool,
+        /// Also write every track that is not muted as a WAV file of its own (32-bit float,
+        /// before the master limiter), next to the output and exactly as long.
+        #[arg(long)]
+        stems: bool,
+        /// With --stems: replace files that exist already.
+        #[arg(long, requires = "stems")]
+        overwrite: bool,
+    },
+    /// Measure how loud the mix and every track are, per section. Writes no file.
+    Measure {
+        /// Project file (.sbproj).
+        input: PathBuf,
+        /// Section to measure: first bar and the bar after the last one, counted from 0, e.g.
+        /// 0-8. Repeat for more. Defaults to sections of 8 bars.
+        #[arg(long, value_name = "START-END", value_parser = bar_range)]
+        bars: Vec<Range<u16>>,
     },
     /// Play a project through the default audio device.
     Play {
@@ -53,4 +76,23 @@ pub(crate) enum Command {
         #[arg(long, value_name = "PORT")]
         http: Option<u16>,
     },
+}
+
+fn bar_range(text: &str) -> Result<Range<u16>, String> {
+    text.split_once('-')
+        .and_then(|(start, end)| Some(start.trim().parse().ok()?..end.trim().parse().ok()?))
+        .ok_or_else(|| "expected two bar numbers, e.g. 0-8".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bar_ranges_are_parsed() {
+        assert_eq!(bar_range("0-8"), Ok(0..8));
+        for wrong in ["8", "a-b", "-1-4", ""] {
+            assert!(bar_range(wrong).is_err(), "{wrong}");
+        }
+    }
 }

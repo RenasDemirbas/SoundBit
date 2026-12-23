@@ -2,7 +2,10 @@
 
 mod envelope;
 mod filter;
+mod flute;
 mod fm;
+mod humanize;
+mod modal;
 mod modulation;
 mod unison;
 mod voice;
@@ -12,11 +15,16 @@ use serde::{Deserialize, Serialize};
 
 pub use envelope::{Envelope, EnvelopeTime};
 pub use filter::{Filter, FilterCutoff, FilterEnvelopeDepth, FilterMode, FilterResonance};
+pub use flute::{FluteBreath, FluteBrightness, FlutePuff, FluteVoice};
 pub use fm::{
     FM_OPERATORS, FmAlgorithm, FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate, FmReleaseRate,
     FmSustainLevel, FmTotalLevel, FmVoice,
 };
-pub use modulation::{PitchEnvelope, PitchSweep, Vibrato, VibratoDepth, VibratoRate};
+pub use humanize::{Humanize, HumanizePitch, HumanizeTiming, HumanizeVolume};
+pub use modal::{ModalBody, ModalBrightness, ModalDecay, ModalModel, ModalStrike, ModalVoice};
+pub use modulation::{
+    PitchEnvelope, PitchSweep, Vibrato, VibratoDepth, VibratoLoudness, VibratoRate,
+};
 pub use unison::{Unison, UnisonDetune, UnisonVoices};
 pub use voice::{DutyCycle, NoiseMode, Voice, VoiceKind};
 pub use wavetable::{WAVETABLE_LEN, WaveLevel, Wavetable};
@@ -58,6 +66,14 @@ pub struct Instrument {
     /// Share of the sound sent into the song's reverb.
     #[serde(default)]
     pub reverb_send: ReverbSend,
+    /// Ignores the end of each note, so it rings until it has died away by itself, like a
+    /// guitar string nobody damps or a piano with the sustain pedal down. Only applies to
+    /// sounds that do die away: modal voices, and envelopes with a sustain level of 0.
+    #[serde(default)]
+    pub let_ring: bool,
+    /// Small deviations from note to note.
+    #[serde(default)]
+    pub humanize: Humanize,
 }
 
 impl Instrument {
@@ -74,6 +90,8 @@ impl Instrument {
             volume: Volume::default(),
             pan: Pan::default(),
             reverb_send: ReverbSend::default(),
+            let_ring: false,
+            humanize: Humanize::default(),
         }
     }
 }

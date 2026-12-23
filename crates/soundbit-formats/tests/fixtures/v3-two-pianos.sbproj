@@ -1,0 +1,128 @@
+{
+  "format": "soundbit-project",
+  "format_version": 3,
+  "song": {
+    "meta": {
+      "title": "Two Pianos",
+      "author": "SoundBit contributors",
+      "description": "Format 3 fixture."
+    },
+    "reverb": {
+      "size": 60,
+      "damping": 40
+    },
+    "instruments": [
+      {
+        "id": 1,
+        "name": "Piano",
+        "voice": {
+          "type": "modal",
+          "model": "piano",
+          "brightness": 30,
+          "decay": 50,
+          "strike": 50,
+          "body": 50
+        },
+        "envelope": {
+          "attack": 0,
+          "decay": 0,
+          "sustain": 100,
+          "release": 120
+        },
+        "let_ring": false,
+        "volume": 80,
+        "pan": 0,
+        "reverb_send": 20
+      },
+      {
+        "id": 2,
+        "name": "Ringing Piano",
+        "voice": {
+          "type": "modal",
+          "model": "piano",
+          "brightness": 30,
+          "decay": 50,
+          "strike": 50,
+          "body": 50
+        },
+        "envelope": {
+          "attack": 0,
+          "decay": 0,
+          "sustain": 100,
+          "release": 120
+        },
+        "let_ring": true,
+        "volume": 80,
+        "pan": 0,
+        "reverb_send": 20
+      }
+    ],
+    "patterns": [
+      {
+        "id": 1,
+        "name": "Damped",
+        "instrument": 1,
+        "notes": [
+          {
+            "pitch": 48,
+            "start": 0,
+            "length": 8,
+            "velocity": 90
+          },
+          {
+            "pitch": 64,
+            "start": 4,
+            "length": 2,
+            "velocity": 80
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Ringing",
+        "instrument": 2,
+        "notes": [
+          {
+            "pitch": 48,
+            "start": 0,
+            "length": 8,
+            "velocity": 90
+          },
+          {
+            "pitch": 64,
+            "start": 4,
+            "length": 2,
+            "velocity": 80
+          }
+        ]
+      }
+    ],
+    "tracks": [
+      {
+        "id": 1,
+        "name": "Damped",
+        "muted": false,
+        "volume": 80,
+        "clips": [
+          {
+            "bar": 0,
+            "pattern": 1
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Ringing",
+        "muted": false,
+        "volume": 80,
+        "clips": [
+          {
+            "bar": 0,
+            "pattern": 2
+          }
+        ]
+      }
+    ],
+    "loop_range": null
+  }
+}

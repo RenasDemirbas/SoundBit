@@ -30,6 +30,7 @@ pub struct Engine {
     sample_rate: f64,
     position: u64,
     looping: bool,
+    clipped: bool,
 }
 
 impl Engine {
@@ -48,6 +49,7 @@ impl Engine {
             schedule,
             position: 0,
             looping: false,
+            clipped: true,
         }
     }
 
@@ -76,6 +78,12 @@ impl Engine {
             .map_or_else(Vec::new, |meters| meters.power(tracks))
     }
 
+    /// Leaves out the master soft clipper, so outputs of several engines can be added up. Used by
+    /// offline rendering of single tracks.
+    pub(crate) fn bypass_clipper(&mut self) {
+        self.clipped = false;
+    }
+
     /// Repeats the song's loop region, or the whole song if it has none.
     pub fn set_looping(&mut self, looping: bool) {
         self.looping = looping;
@@ -95,12 +103,32 @@ impl Engine {
     }
 
     // RT-SAFE
-    /// Jumps to `position`. Sounding notes are released and ring out.
+    /// Jumps to `position`. Sounding notes are released and ring out; ringing ones are damped.
+    /// Notes held over a bar line that should already sound there start again.
     pub fn seek(&mut self, position: u64) {
-        self.position = position;
-        for (player, plan) in self.players.iter_mut().zip(self.schedule.tracks()) {
+        for player in &mut self.players {
             player.release_all(position);
+        }
+        self.jump(position);
+    }
+
+    // RT-SAFE
+    /// Goes back to `start` at the end of a loop. Held notes are released, ringing ones carry
+    /// on, as they would if the music were written out.
+    fn repeat_from(&mut self, start: u64) {
+        for player in &mut self.players {
+            player.release_held(start);
+        }
+        self.jump(start);
+    }
+
+    // RT-SAFE
+    fn jump(&mut self, position: u64) {
+        self.position = position;
+        let patches = self.schedule.patches();
+        for (player, plan) in self.players.iter_mut().zip(self.schedule.tracks()) {
             player.seek(position, plan);
+            player.resume_held(position, plan, patches, self.sample_rate);
         }
     }
 
@@ -130,11 +158,15 @@ impl Engine {
             if let Some((start, end)) = self.loop_bounds()
                 && self.position >= end
             {
-                self.seek(start);
+                self.repeat_from(start);
             }
             let (left, right) = self.mix_frame();
-            frame[0] = soft_clip(left * MASTER_GAIN);
-            frame[1] = soft_clip(right * MASTER_GAIN);
+            let (left, right) = (left * MASTER_GAIN, right * MASTER_GAIN);
+            (frame[0], frame[1]) = if self.clipped {
+                (soft_clip(left), soft_clip(right))
+            } else {
+                (left, right)
+            };
             self.position += 1;
         }
         frames.into_remainder().fill(0.0);
@@ -145,10 +177,7 @@ impl Engine {
         if !self.looping {
             return None;
         }
-        self.schedule
-            .loop_region()
-            .or(Some((0, self.schedule.end_sample())))
-            .filter(|&(start, end)| start < end)
+        self.schedule.repeated_region()
     }
 
     // RT-SAFE

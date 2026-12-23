@@ -285,6 +285,34 @@
       }
     },
     {
+      "id": "concert_flute",
+      "category": "woodwinds",
+      "description": "Concert flute with breath, a soft attack and vibrato that grows in. Louder notes are brighter. Melodies, C4 to C7.",
+      "instrument": {
+        "name": "Concert Flute",
+        "voice": { "type": "flute", "brightness": 50, "breath": 35, "puff": 40 },
+        "envelope": { "attack": 45, "decay": 250, "sustain": 88, "release": 140 },
+        "vibrato": { "depth": 12, "rate": 50, "delay": 250, "fade": 500, "loudness": 8 },
+        "volume": 70,
+        "pan": 0,
+        "reverb_send": 35
+      }
+    },
+    {
+      "id": "ocarina",
+      "category": "woodwinds",
+      "description": "Ocarina: dark and round with hardly any overtones. Calm melodies, A4 to F6.",
+      "instrument": {
+        "name": "Ocarina",
+        "voice": { "type": "flute", "brightness": 12, "breath": 28, "puff": 25 },
+        "envelope": { "attack": 35, "decay": 150, "sustain": 90, "release": 110 },
+        "vibrato": { "depth": 9, "rate": 48, "delay": 350, "fade": 600, "loudness": 5 },
+        "volume": 66,
+        "pan": 0,
+        "reverb_send": 40
+      }
+    },
+    {
       "id": "timpani",
       "category": "percussion",
       "description": "Orchestral timpani: a sine whose pitch settles quickly after the stroke. Play the chord root, octave 2.",

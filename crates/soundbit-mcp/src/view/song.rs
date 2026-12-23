@@ -1,5 +1,6 @@
 //! Song and track views.
 
+use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use serde_json::{Value, json};
@@ -30,11 +31,12 @@ pub(crate) fn song_view(session: &Session, workspace: &Workspace) -> Value {
             "steps_per_bar": timing.steps_per_bar(),
             "swing": timing.swing.get(),
         },
+        "tempo_points": song.tempo_points(),
         "scale": {"root": song.scale().root.to_string(), "kind": song.scale().kind},
         "chip_profile": song.chip_profile(),
         "reverb": {"size_percent": song.reverb().size.get(), "damping_percent": song.reverb().damping.get()},
         "loop": song.loop_range().map(|range| json!({"start_bar": range.start(), "end_bar": range.end()})),
-        "length": {"bars": song.length_bars(), "seconds": (song.length_seconds() * 10.0).round() / 10.0},
+        "length": length_view(song),
         "instruments": song.instruments().map(|(id, instrument)| json!({
             "id": id.get(),
             "name": instrument.name,
@@ -56,6 +58,19 @@ pub(crate) fn song_view(session: &Session, workspace: &Workspace) -> Value {
     })
 }
 
+/// Length of the arrangement, and until the last held note ends if that is later.
+fn length_view(song: &Song) -> Value {
+    let tenths = |seconds: f64| (seconds * 10.0).round() / 10.0;
+    let mut view = json!({
+        "bars": song.length_bars(),
+        "seconds": tenths(song.length_seconds()),
+    });
+    if song.playing_seconds() > song.length_seconds() {
+        view["seconds_with_held_notes"] = json!(tenths(song.playing_seconds()));
+    }
+    view
+}
+
 /// A track with its chip channel and clips, or `null` if it does not exist.
 pub(crate) fn track_view(song: &Song, id: TrackId) -> Value {
     let Some(track) = song.track(id) else {
@@ -74,11 +89,13 @@ pub(crate) fn track_view(song: &Song, id: TrackId) -> Value {
         "channel": channel,
         "muted": settings.muted,
         "volume": settings.volume.get(),
+        "volume_curve": track.volume_curve(),
         "clips": track.clips().map(|(bar, pattern)| json!({"bar": bar, "pattern_id": pattern.get()})).collect::<Vec<_>>(),
     })
 }
 
-/// Tracks as rows and bars as columns, showing the pattern id in each bar (`.` for empty).
+/// Tracks as rows and bars as columns, showing the pattern id in each bar (`.` for empty,
+/// `|` for empty bars in which an earlier note is still held).
 pub(crate) fn arrangement_grid(song: &Song) -> String {
     let bars = song.length_bars();
     let mut grid = format!("{:<LABEL$}", "bar");
@@ -92,15 +109,30 @@ pub(crate) fn arrangement_grid(song: &Song) -> String {
             .take(LABEL - 1)
             .collect();
         let _ = write!(grid, "{label:<LABEL$}");
+        let held = held_bars(song, id);
         for bar in 0..bars {
             match track.clip_at(bar) {
                 Some(pattern) => {
                     let _ = write!(grid, "{:>4}", pattern.get());
                 }
+                None if held.contains(&bar) => grid.push_str("   |"),
                 None => grid.push_str("   ."),
             }
         }
         grid.push('\n');
     }
     grid
+}
+
+/// The bars of a track in which a note from an earlier bar sounds.
+fn held_bars(song: &Song, id: TrackId) -> BTreeSet<u16> {
+    let steps_per_bar = u32::from(song.timing().steps_per_bar());
+    song.placed_notes(id)
+        .iter()
+        .filter(|note| note.held)
+        .flat_map(|note| {
+            let last = (note.end - 1) / steps_per_bar;
+            note.bar + 1..=u16::try_from(last).unwrap_or(u16::MAX)
+        })
+        .collect()
 }

@@ -10,18 +10,22 @@ use soundbit_app::command::{
     TimingChanges, TrackChanges, TrackCommand,
 };
 use soundbit_app::model::{
-    ChipProfile, Instrument, InstrumentId, ModelError, Pattern, PatternId, PitchClass, Scale,
-    ScaleKind, Song, TrackId, TrackSettings, Voice,
+    ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, PedalSpan,
+    PitchClass, Scale, ScaleKind, Song, TempoPoint, TrackId, TrackSettings, Voice, VolumePoint,
 };
 
 use instrument::InstrumentUpdate;
-use note::NoteToggle;
+use note::{NoteResize, NoteToggle};
 
 /// One edit from the UI. Mirrored by `Action` in `src/lib/ipc/types.ts`.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum Action {
     UpdateSong(SongSettings),
+    /// Replaces the points at which the tempo changes.
+    SetTempoPoints {
+        points: Vec<TempoPoint>,
+    },
     AddInstrument {
         name: String,
         voice: Voice,
@@ -53,10 +57,21 @@ pub(crate) enum Action {
         semitones: i32,
     },
     ToggleNote(NoteToggle),
+    ResizeNote(NoteResize),
+    /// Replaces the times at which the sustain pedal is down in a pattern.
+    SetPedal {
+        pattern: u32,
+        spans: Vec<PedalSpan>,
+    },
     AddTrack {
         name: String,
     },
     UpdateTrack(TrackUpdate),
+    /// Replaces the points of a track's volume curve.
+    SetVolumeCurve {
+        track: u32,
+        points: Vec<VolumePoint>,
+    },
     RemoveTrack {
         id: u32,
     },
@@ -81,6 +96,12 @@ pub(crate) struct SongSettings {
     scale_kind: Option<ScaleKind>,
     reverb_size: Option<u8>,
     reverb_damping: Option<u8>,
+    /// First bar of the loop region; set together with `loop_end`.
+    loop_start: Option<u16>,
+    /// Bar after the last looped bar.
+    loop_end: Option<u16>,
+    #[serde(default)]
+    clear_loop: bool,
 }
 
 /// Track properties to change.
@@ -107,6 +128,7 @@ impl Action {
         let pattern = PatternId::new;
         Ok(match self {
             Self::UpdateSong(settings) => settings.into_command(song)?,
+            Self::SetTempoPoints { points } => SongCommand::SetTempoPoints(points).into(),
             Self::AddInstrument { name, voice } => {
                 InstrumentCommand::Add(Instrument::new(name, voice)).into()
             }
@@ -139,8 +161,15 @@ impl Action {
                 PatternCommand::Transpose(pattern(id), semitones).into()
             }
             Self::ToggleNote(toggle) => toggle.into_command(song)?,
+            Self::ResizeNote(resize) => resize.into_command()?,
+            Self::SetPedal { pattern: id, spans } => {
+                PatternCommand::SetPedal(pattern(id), spans).into()
+            }
             Self::AddTrack { name } => TrackCommand::Add(TrackSettings::new(name)).into(),
             Self::UpdateTrack(update) => update.into_command()?,
+            Self::SetVolumeCurve { track, points } => {
+                TrackCommand::SetVolumeCurve(TrackId::new(track), points).into()
+            }
             Self::RemoveTrack { id } => TrackCommand::Remove(TrackId::new(id)).into(),
             Self::SetClip {
                 track,
@@ -166,7 +195,20 @@ impl Action {
 }
 
 impl SongSettings {
+    /// Sets or clears the loop region, if asked to.
+    fn loop_command(&self) -> Result<Option<Command>, String> {
+        let range = match (self.clear_loop, self.loop_start, self.loop_end) {
+            (true, _, _) => None,
+            (false, Some(start), Some(end)) => {
+                Some(LoopRange::new(start, end).map_err(|error| error.to_string())?)
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(SongCommand::SetLoopRange(range).into()))
+    }
+
     fn into_command(self, song: &Song) -> Result<Command, String> {
+        let loop_region = self.loop_command()?;
         let mut commands: Vec<Command> = Vec::new();
         if self.title.is_some() {
             let changes = MetaChanges {
@@ -200,6 +242,7 @@ impl SongSettings {
         if reverb != ReverbChanges::default() {
             commands.push(SongCommand::UpdateReverb(reverb).into());
         }
+        commands.extend(loop_region);
         Ok(Command::Batch {
             label: "Change song settings".to_owned(),
             commands,
@@ -237,6 +280,44 @@ mod tests {
         ));
         let json = r#"{"kind": "add_instrument", "name": "Lead", "voice": {"type": "pulse", "duty": "quarter"}}"#;
         assert!(serde_json::from_str::<Action>(json).is_ok());
+    }
+
+    #[test]
+    fn loop_region_is_set_and_checked() {
+        let command = |json| {
+            serde_json::from_str::<Action>(json)
+                .expect("valid action")
+                .into_command(&Song::new("t"))
+        };
+        assert!(command(r#"{"kind": "update_song", "loop_start": 2, "loop_end": 6}"#).is_ok());
+        assert!(command(r#"{"kind": "update_song", "clear_loop": true}"#).is_ok());
+        assert!(command(r#"{"kind": "update_song", "loop_start": 6, "loop_end": 2}"#).is_err());
+    }
+
+    #[test]
+    fn pedal_spans_deserialize() {
+        let json = r#"{"kind": "set_pedal", "pattern": 1, "spans": [{"start": 0, "length": 24}]}"#;
+        let action: Action = serde_json::from_str(json).expect("valid action");
+        assert!(action.into_command(&Song::new("t")).is_ok());
+        assert!(serde_json::from_str::<Action>(&json.replace("24", "0")).is_err());
+    }
+
+    #[test]
+    fn tempo_points_deserialize() {
+        let json = r#"{"kind": "set_tempo_points",
+            "points": [{"bar": 2, "step": 4, "bpm": 90, "change": "glide"}]}"#;
+        let action: Action = serde_json::from_str(json).expect("valid action");
+        assert!(action.into_command(&Song::new("t")).is_ok());
+        assert!(serde_json::from_str::<Action>(&json.replace("90", "900")).is_err());
+    }
+
+    #[test]
+    fn volume_curves_deserialize() {
+        let json = r#"{"kind": "set_volume_curve", "track": 1,
+            "points": [{"bar": 2, "step": 4, "percent": 90}]}"#;
+        let action: Action = serde_json::from_str(json).expect("valid action");
+        assert!(action.into_command(&Song::new("t")).is_ok());
+        assert!(serde_json::from_str::<Action>(&json.replace("90", "101")).is_err());
     }
 
     #[test]

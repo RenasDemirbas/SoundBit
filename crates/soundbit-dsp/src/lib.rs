@@ -21,19 +21,25 @@ extern crate std;
 
 pub mod envelope;
 pub mod filter;
+pub mod flute;
 pub mod fm;
 pub mod math;
+pub mod modal;
 pub mod modulation;
 pub mod osc;
 mod phase;
+pub mod random;
 pub mod reverb;
 
 pub use envelope::{Adsr, AdsrParams};
 pub use filter::{FilterResponse, Svf};
+pub use flute::{FluteOsc, FluteParams};
 pub use fm::{FmParams, FmSynth, OperatorParams, YmOperator};
+pub use modal::{ModalModel, ModalOsc, ModalParams};
 pub use modulation::{PitchMod, PitchModParams};
 pub use osc::{
     NoiseOsc, Oscillator, PulseOsc, SawOsc, SineOsc, TriangleOsc, WAVETABLE_LEN, WavetableOsc,
 };
 pub use phase::Phase;
+pub use random::WhiteNoise;
 pub use reverb::{Reverb, ReverbParams};

@@ -92,6 +92,16 @@ impl Adsr {
         self.stage == Stage::Idle
     }
 
+    /// Whether a note with a sustain level of 0 has faded out by itself.
+    pub fn has_faded(&self) -> bool {
+        self.stage == Stage::Sustain && self.level <= 0.0
+    }
+
+    /// The current level, without advancing.
+    pub fn level(&self) -> f32 {
+        self.level
+    }
+
     /// Returns the current level and advances by one sample.
     pub fn next_level(&mut self) -> f32 {
         let current = self.level;

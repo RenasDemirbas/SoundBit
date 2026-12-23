@@ -27,6 +27,10 @@
   onchange={(rate) => vibrato({ rate })} />
 <Slider label="Delay" min={0} max={2000} step={10} value={instrument.vibrato.delay} format={ms}
   title="How long a note plays before the vibrato starts" onchange={(delay) => vibrato({ delay })} />
+<Slider label="Fade in" min={0} max={2000} step={10} value={instrument.vibrato.fade} format={ms}
+  title="How long the vibrato takes to reach its full depth" onchange={(fade) => vibrato({ fade })} />
+<Slider label="Loudness" min={0} max={50} value={instrument.vibrato.loudness} format={(v) => `${v}%`}
+  title="How far the vibrato moves the loudness as well" onchange={(loudness) => vibrato({ loudness })} />
 
 <h4>Unison</h4>
 <Slider label="Voices" min={1} max={4} value={instrument.unison.voices}

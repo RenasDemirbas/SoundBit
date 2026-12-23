@@ -7,6 +7,66 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Seamless loop export (ADR 0008): the loop region, or the whole song, as a WAV file exactly as
+  long as the loop. Releases and reverb from its end ring on at its beginning. Optionally with
+  the intro in front. In the File menu, as `soundbit render --loop [--intro]`, and as the `mode`
+  of the MCP tool `export_wav`.
+- Exported loops carry loop points in a `smpl` chunk, which Godot and most samplers read.
+- The loop region can be set in the desktop app's song settings.
+- Flute voice with velocity-dependent overtones, breath noise and a puff of air at the start of
+  each note, in the editor and over MCP. New presets "Concert Flute" and "Ocarina"; the old
+  "Flute" preset is unchanged.
+- Vibrato can grow in over a fade time and move the loudness as well as the pitch.
+- Modal voice for struck and plucked acoustic instruments, with the models kalimba and guitar and
+  settings for brightness, decay, strike and body (ADR 0009). Presets "Kalimba" and "Nylon
+  Guitar".
+- Piano model for the modal voice, with stretched tuning, two-stage decay and hammers that sound
+  brighter when they strike harder (ADR 0010). Presets "Grand Piano" and "Felt Piano".
+- `let_ring` for instruments: notes ignore their end and ring until they have died away, also
+  across the end of a loop. Exports of such songs may last up to 20 seconds beyond the
+  arrangement and fade out.
+- `humanize` for instruments: small deviations in pitch, volume and timing from note to note, for
+  every voice kind. They follow from the note's place in the song, so renders stay bit-exact
+  (ADR 0011).
+- Escape deselects the pattern in the desktop app. With none selected, a click in the arrangement
+  selects a clip instead of overwriting it.
+- Notes can be held over the bar line, for up to 16 bars and without a new attack (ADR 0012). They
+  sound along with the following clips of their track and end where the same pitch starts again.
+  Seeking and looping into a held note start it there, and chip profiles count it in later bars.
+- Pattern editor: drag the end of a note to change its length. The steps after the bar show how
+  far notes are held, and so do lines in the arrangement.
+- MCP: `length` may reach past the bar; pattern and arrangement grids show held notes.
+- Sustain pedal in patterns (ADR 0013): notes that end while it is down ring on until it is lifted,
+  also over bar lines. Where one span follows another, only the old notes stop. Instruments with
+  `let_ring` ignore it.
+- Pattern editor: a pedal row below the notes. MCP tool `pattern_set_pedal`, which renews the pedal
+  once per bar unless told otherwise.
+- Tempo changes within a song (ADR 0014): points at which the tempo jumps or glides to a new value.
+  Swing, loops, seeking, the play head and the length in seconds follow it exactly.
+- Tempo track above the arrangement: click to add a point, drag to move it.
+- MCP tool `song_set_tempo`; `soundbit info` lists the tempo points.
+- Volume curves for tracks (ADR 0015): points in percent of the track volume with straight lines in
+  between. They also shape notes that already sound, dry and in the reverb.
+- Curve button in the track header: click in the track to add a point, drag to move it.
+- MCP tool `track_set_volume_curve`.
+- Stem export (ADR 0016): every track that is not muted as a WAV file of its own, with its share of
+  the reverb and exactly as long as the mix. In the File menu, as `soundbit render --stems`, and as
+  `stems` of the MCP tool `export_wav`. Existing files are only replaced when allowed.
+- Loudness in LUFS (ITU-R BS.1770), peak and share of sounding time per section, for the mix and
+  every track: MCP tool `mix_measure`, `soundbit measure`, and "Measure levels" in the File menu.
+
+### Changed
+
+- Project format version 4. Version 1, 2 and 3 files load unchanged and sound the same.
+- MCP schema (additive): `export_wav` accepts `mode`, `stems` and `overwrite`, and reports
+  `loop_frames` and `stems`; instruments accept the new voices, `let_ring`, `humanize` and two more
+  vibrato settings.
+- Notes that are cut because a track plays more than eight at once are now chosen by their real
+  age after a loop has jumped back.
+- Changing the time settings fails only if a note would no longer start in its bar.
+
 ## [0.1.0] - 2026-10-26
 
 First public release.

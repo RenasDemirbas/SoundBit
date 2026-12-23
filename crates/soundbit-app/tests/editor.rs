@@ -5,6 +5,8 @@
     reason = "tests panic on unexpected errors by design"
 )]
 
+use std::num::NonZeroU16;
+
 use soundbit_app::command::{
     EnvelopeChanges, FilterChanges, InstrumentChanges, InstrumentCommand, MetaChanges, NoteKey,
     PatternChanges, PatternCommand, PitchEnvelopeChanges, ReverbChanges, SongCommand,
@@ -12,9 +14,9 @@ use soundbit_app::command::{
 };
 use soundbit_app::model::{
     Bpm, ChipProfile, DutyCycle, EnvelopeTime, FilterCutoff, FilterMode, Instrument, InstrumentId,
-    Level, LoopRange, ModelError, Note, Pattern, PatternId, Pitch, PitchSweep, ReverbSend,
-    RoomSize, Scale, ScaleKind, Song, TrackId, TrackSettings, UnisonVoices, VibratoDepth, Voice,
-    Volume,
+    Level, LoopRange, ModelError, Note, Pattern, PatternId, PedalSpan, Pitch, PitchSweep,
+    ReverbSend, RoomSize, Scale, ScaleKind, Song, SongPosition, TempoChange, TempoPoint, TrackId,
+    TrackSettings, UnisonVoices, VibratoDepth, Voice, Volume, VolumePoint,
 };
 use soundbit_app::{Command, CommandError, Created, Editor, Origin, ProfilePolicy, Session};
 
@@ -143,6 +145,12 @@ fn song_commands() -> Vec<Command> {
             ..Default::default()
         })
         .into(),
+        SongCommand::SetTempoPoints(vec![TempoPoint {
+            at: SongPosition::new(2, 0),
+            bpm: Bpm::new(60).expect("ok"),
+            change: TempoChange::Glide,
+        }])
+        .into(),
         SongCommand::SetScale(Scale::new(
             "A".parse().expect("ok"),
             ScaleKind::NaturalMinor,
@@ -155,6 +163,30 @@ fn song_commands() -> Vec<Command> {
             ..Default::default()
         })
         .into(),
+    ]
+}
+
+fn note_commands(pattern: PatternId) -> [Command; 4] {
+    [
+        PatternCommand::AddNotes(pattern, vec![note("G4", 8, 4)]).into(),
+        PatternCommand::RemoveNotes(
+            pattern,
+            vec![NoteKey {
+                start: 0,
+                pitch: pitch("C4"),
+            }],
+        )
+        .into(),
+        PatternCommand::ResizeNote(
+            pattern,
+            NoteKey {
+                start: 8,
+                pitch: pitch("G4"),
+            },
+            NonZeroU16::new(24).expect("not zero"),
+        )
+        .into(),
+        PatternCommand::SetPedal(pattern, vec![PedalSpan::new(10, 24).expect("ok")]).into(),
     ]
 }
 
@@ -174,15 +206,9 @@ fn every_command(lead: InstrumentId, pattern: PatternId, track: TrackId) -> Vec<
             },
         )
         .into(),
-        PatternCommand::AddNotes(pattern, vec![note("G4", 8, 4)]).into(),
-        PatternCommand::RemoveNotes(
-            pattern,
-            vec![NoteKey {
-                start: 0,
-                pitch: pitch("C4"),
-            }],
-        )
-        .into(),
+    ]);
+    commands.extend(note_commands(pattern));
+    commands.extend([
         PatternCommand::Transpose(pattern, 12).into(),
         PatternCommand::Update(
             pattern,
@@ -204,6 +230,14 @@ fn every_command(lead: InstrumentId, pattern: PatternId, track: TrackId) -> Vec<
                 muted: Some(true),
                 ..Default::default()
             },
+        )
+        .into(),
+        TrackCommand::SetVolumeCurve(
+            track,
+            vec![VolumePoint {
+                at: SongPosition::new(1, 0),
+                percent: Level::new(30).expect("ok"),
+            }],
         )
         .into(),
         TrackCommand::PlaceClips {
@@ -321,6 +355,19 @@ fn errors_explain_what_is_wrong() {
         missing.to_string(),
         "pattern 1 has no note C4 starting at step 9"
     );
+
+    let resize = editor.execute(
+        PatternCommand::ResizeNote(
+            pattern,
+            NoteKey {
+                start: 9,
+                pitch: pitch("C4"),
+            },
+            NonZeroU16::MIN,
+        ),
+        Origin::User,
+    );
+    assert!(matches!(resize, Err(CommandError::NoteNotFound { .. })));
 
     let too_high = editor.execute(PatternCommand::Transpose(pattern, 100), Origin::Agent);
     assert!(matches!(

@@ -2,10 +2,12 @@
 
 use serde::Deserialize;
 use soundbit_app::command::{
-    EnvelopeChanges, FilterChanges, InstrumentChanges, InstrumentCommand, PitchEnvelopeChanges,
-    UnisonChanges, VibratoChanges,
+    EnvelopeChanges, FilterChanges, HumanizeChanges, InstrumentChanges, InstrumentCommand,
+    PitchEnvelopeChanges, UnisonChanges, VibratoChanges,
 };
-use soundbit_app::model::{Envelope, Filter, InstrumentId, PitchEnvelope, Unison, Vibrato, Voice};
+use soundbit_app::model::{
+    Envelope, Filter, Humanize, InstrumentId, PitchEnvelope, Unison, Vibrato, Voice,
+};
 use soundbit_app::{Command, PresetLibrary};
 
 use super::ranged;
@@ -25,6 +27,8 @@ pub(crate) struct InstrumentUpdate {
     volume: Option<u8>,
     pan: Option<i8>,
     reverb_send: Option<u8>,
+    let_ring: Option<bool>,
+    humanize: Option<Humanize>,
 }
 
 impl InstrumentUpdate {
@@ -40,6 +44,8 @@ impl InstrumentUpdate {
             volume: ranged(self.volume)?,
             pan: ranged(self.pan)?,
             reverb_send: ranged(self.reverb_send)?,
+            let_ring: self.let_ring,
+            humanize: self.humanize.map(humanize).unwrap_or_default(),
         };
         Ok(InstrumentCommand::Update(InstrumentId::new(self.id), changes).into())
     }
@@ -75,6 +81,8 @@ fn vibrato(value: Vibrato) -> VibratoChanges {
         depth: Some(value.depth),
         rate: Some(value.rate),
         delay: Some(value.delay),
+        fade: Some(value.fade),
+        loudness: Some(value.loudness),
     }
 }
 
@@ -91,5 +99,13 @@ fn filter(value: Filter) -> FilterChanges {
         cutoff: Some(value.cutoff),
         resonance: Some(value.resonance),
         envelope_depth: Some(value.envelope_depth),
+    }
+}
+
+fn humanize(value: Humanize) -> HumanizeChanges {
+    HumanizeChanges {
+        pitch: Some(value.pitch),
+        volume: Some(value.volume),
+        timing: Some(value.timing),
     }
 }

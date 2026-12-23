@@ -21,3 +21,10 @@ export function chooseWavToSave(): Promise<string | null> {
 export function confirmDiscard(): Promise<boolean> {
   return ask('The song has unsaved changes. Discard them?', { title: 'SoundBit', kind: 'warning' });
 }
+
+export function confirmOverwrite(files: string[]): Promise<boolean> {
+  return ask(`These files exist already:\n\n${files.join('\n')}\n\nReplace them?`, {
+    title: 'SoundBit',
+    kind: 'warning',
+  });
+}

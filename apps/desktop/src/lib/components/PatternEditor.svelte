@@ -1,16 +1,15 @@
 <script lang="ts">
   import { theme } from '../theme/theme.svelte';
-  import { cellAt, prepareCanvas } from '../canvas/grid';
-  import { drawPianoRoll, pitchAtRow, rollGrid, rowOfPitch } from '../canvas/pianoRoll';
+  import { cellAt, prepareCanvas, type Grid } from '../canvas/grid';
+  import { draggedLength, noteAt, noteEndAt, withLength } from '../canvas/noteDrag';
+  import { drawPianoRoll, pitchAtRow, rollGrid, rowOfPitch, stepsPastBar } from '../canvas/pianoRoll';
+  import type { Note, Pattern } from '../ipc/types';
   import { editor } from '../stores/editor.svelte';
   import { transport } from '../stores/transport.svelte';
-  import Segmented from '../ui/Segmented.svelte';
+  import PatternToolbar from './PatternToolbar.svelte';
+  import PedalRow from './PedalRow.svelte';
+  import StepNumbers from './StepNumbers.svelte';
 
-  const LENGTHS = [1, 2, 4, 8, 16].map((steps) => ({
-    value: steps,
-    label: String(steps),
-    title: `New notes last ${steps} step${steps === 1 ? '' : 's'}`,
-  }));
   /** Pitch centred in view for an empty pattern. */
   const DEFAULT_FOCUS_PITCH = 64;
 
@@ -19,7 +18,21 @@
   let width = $state(0);
   const editorState = $derived(editor.state);
   const pattern = $derived(editor.pattern);
-  const grid = $derived(rollGrid(editorState?.steps_per_bar ?? 16, width));
+  const stepsPerBar = $derived(editorState?.steps_per_bar ?? 16);
+  const stepsPerBeat = $derived(editorState?.song.timing.steps_per_beat ?? 4);
+
+  /** The note whose end is being dragged. The grid keeps its scale meanwhile. */
+  let drag = $state<{ pattern: Pattern; note: Note; grid: Grid; length: number } | null>(null);
+  /** Whether the last press changed a length, so that the click after it does nothing. */
+  let lengthChanged = false;
+  let overEnd = $state(false);
+
+  const notes = $derived(drag ? withLength(drag.pattern.notes, drag.note, drag.length) : (pattern?.notes ?? []));
+  const grid = $derived.by(() => {
+    const columns = stepsPerBar + stepsPastBar([...notes, ...(pattern?.pedal ?? [])], stepsPerBar, stepsPerBeat);
+    if (!drag) return rollGrid(columns, width);
+    return { ...drag.grid, columns: Math.max(columns, drag.grid.columns) };
+  });
   const instrumentIndex = $derived(editorState?.song.instruments.findIndex((i) => i.id === pattern?.instrument) ?? 0);
 
   /** The step under the play head, if this pattern is playing on some track right now. */
@@ -36,8 +49,9 @@
     if (!context || !editorState) return;
     drawPianoRoll(context, {
       grid,
-      notes: pattern?.notes ?? [],
-      stepsPerBeat: editorState.song.timing.steps_per_beat,
+      notes,
+      stepsPerBar,
+      stepsPerBeat,
       scaleClasses: editorState.scale_classes,
       color: theme.instrumentColor(instrumentIndex),
       playStep,
@@ -55,62 +69,57 @@
     scroller.scrollTop = (rowOfPitch(Math.round(middle)) + 0.5) * grid.cellHeight - scroller.clientHeight / 2;
   });
 
-  const steps = $derived(Array.from({ length: grid.columns }, (_, step) => step));
+  function onPointerDown(event: PointerEvent): void {
+    lengthChanged = false;
+    const note = pattern && event.button === 0 ? noteEndAt(grid, pattern.notes, event.offsetX, event.offsetY) : null;
+    if (!note || !pattern) return;
+    canvas?.setPointerCapture(event.pointerId);
+    drag = { pattern, note, grid, length: note.length };
+  }
+
+  function onPointerMove(event: PointerEvent): void {
+    if (drag) drag.length = draggedLength(drag.grid, drag.pattern.notes, drag.note, event.offsetX, stepsPerBar);
+    else overEnd = !!pattern && noteEndAt(grid, pattern.notes, event.offsetX, event.offsetY) !== null;
+  }
+
+  async function onPointerUp(): Promise<void> {
+    if (!drag) return;
+    const ended = drag;
+    const { note, length } = drag;
+    lengthChanged = length !== note.length;
+    if (lengthChanged) {
+      await editor.act({ kind: 'resize_note', pattern: drag.pattern.id, start: note.start, pitch: note.pitch, length });
+    }
+    // The next drag may have begun while this one was saved.
+    if (drag === ended) drag = null;
+  }
 
   function onClick(event: MouseEvent): void {
     const cell = cellAt(grid, event.offsetX, event.offsetY);
-    if (!cell || !pattern) return;
+    if (!cell || !pattern || lengthChanged) return;
     const pitch = pitchAtRow(cell.row);
+    // After the bar there are only the ends of held notes, which a click removes.
+    if (cell.column >= stepsPerBar && !noteAt(pattern.notes, cell.column, pitch)) return;
     void editor.act({ kind: 'toggle_note', pattern: pattern.id, start: cell.column, pitch, length: editor.noteLength });
-  }
-
-  function rename(event: Event & { currentTarget: HTMLInputElement }): void {
-    const name = event.currentTarget.value.trim();
-    if (pattern && name && name !== pattern.name) void editor.act({ kind: 'update_pattern', id: pattern.id, name });
-  }
-
-  function setInstrument(event: Event & { currentTarget: HTMLSelectElement }): void {
-    if (pattern) {
-      void editor.act({ kind: 'update_pattern', id: pattern.id, instrument: Number(event.currentTarget.value) });
-    }
-  }
-
-  function transpose(semitones: number): void {
-    if (pattern) void editor.act({ kind: 'transpose_pattern', id: pattern.id, semitones });
   }
 </script>
 
 <section class="panel roll">
   {#if pattern}
-    <div class="toolbar">
-      <span class="swatch" style:background={theme.instrumentColor(instrumentIndex)}></span>
-      <input class="pattern-name" value={pattern.name} onchange={rename} aria-label="Pattern name" spellcheck="false" />
-      <select class="instrument" value={String(pattern.instrument)} onchange={setInstrument} aria-label="Instrument">
-        {#each editorState?.song.instruments ?? [] as instrument (instrument.id)}
-          <option value={String(instrument.id)}>{instrument.name}</option>
-        {/each}
-      </select>
-      <span class="spacer"></span>
-      <span class="group-label">Note</span>
-      <Segmented label="Note length" options={LENGTHS} value={editor.noteLength} onchange={(length) => (editor.noteLength = length)} />
-      <span class="group-label">Transpose</span>
-      <div class="button-group" role="group" aria-label="Transpose">
-        <button onclick={() => transpose(-12)} title="Down an octave">−8va</button>
-        <button onclick={() => transpose(-1)} title="Down a semitone">−1</button>
-        <button onclick={() => transpose(1)} title="Up a semitone">+1</button>
-        <button onclick={() => transpose(12)} title="Up an octave">+8va</button>
-      </div>
-    </div>
-    <div class="steps" style:padding-left={`${grid.labelWidth}px`}>
-      {#each steps as step (step)}
-        <span
-          style:width={`${grid.cellWidth}px`}
-          class:beat={step % (editorState?.song.timing.steps_per_beat ?? 4) === 0}>{step}</span
-        >
-      {/each}
-    </div>
+    <PatternToolbar {pattern} />
     <div class="scroll" bind:this={scroller} bind:clientWidth={width}>
-      <canvas bind:this={canvas} onclick={onClick}></canvas>
+      <div class="numbers"><StepNumbers {grid} {stepsPerBar} {stepsPerBeat} /></div>
+      <canvas
+        bind:this={canvas}
+        class:resizing={drag || overEnd}
+        title="Click to add or remove a note, drag its end to change its length"
+        onclick={onClick}
+        onpointerdown={onPointerDown}
+        onpointermove={onPointerMove}
+        onpointerup={onPointerUp}
+        onpointercancel={() => (drag = null)}
+      ></canvas>
+      <PedalRow {pattern} {grid} {stepsPerBar} />
     </div>
   {:else}
     <p class="muted empty">Create or select a pattern to edit its notes.</p>
@@ -125,61 +134,6 @@
     min-height: 0;
   }
 
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .pattern-name {
-    width: 200px;
-    border-color: transparent;
-    background: transparent;
-    font-size: 14px;
-    font-weight: 600;
-  }
-
-  .pattern-name:hover {
-    border-color: var(--border);
-  }
-
-  .pattern-name:focus {
-    border-color: var(--accent);
-    background: var(--bg);
-  }
-
-  .instrument {
-    padding-top: 2px;
-    padding-bottom: 2px;
-  }
-
-  .spacer {
-    flex: 1;
-  }
-
-  .group-label {
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .steps {
-    display: flex;
-    font: 10px ui-monospace, monospace;
-    color: var(--muted);
-  }
-
-  .steps span {
-    flex: none;
-    padding-left: 4px;
-  }
-
-  .steps .beat {
-    color: var(--text);
-  }
-
   .scroll {
     overflow: auto;
     min-height: 0;
@@ -189,6 +143,18 @@
   canvas {
     display: block;
     cursor: crosshair;
+  }
+
+  canvas.resizing {
+    cursor: ew-resize;
+  }
+
+  /* The step numbers scroll sideways with the notes but stay on top. */
+  .numbers {
+    position: sticky;
+    top: 0;
+    width: max-content;
+    background: var(--panel);
   }
 
   .empty {

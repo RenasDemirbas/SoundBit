@@ -35,6 +35,8 @@ fn main() {
             commands::files::open_project,
             commands::files::save_project,
             commands::files::export_wav,
+            commands::files::existing_stems,
+            commands::files::measure_levels,
             commands::playback::play,
             commands::playback::stop,
             commands::playback::playback_state,

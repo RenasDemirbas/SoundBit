@@ -25,7 +25,7 @@ ranged! {
     Swing(u8): 0..=100, default 0, "swing"
 }
 
-/// Tempo and grid of a song. Every pattern is exactly one bar long.
+/// Tempo and grid of a song. Every pattern covers exactly one bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TimeSettings {
@@ -40,7 +40,7 @@ pub struct TimeSettings {
 }
 
 impl TimeSettings {
-    /// Number of steps in one bar, which is also the length of every pattern.
+    /// Number of steps in one bar, in which every note of a pattern starts.
     pub fn steps_per_bar(&self) -> u16 {
         u16::from(self.steps_per_beat.get()) * u16::from(self.beats_per_bar.get())
     }

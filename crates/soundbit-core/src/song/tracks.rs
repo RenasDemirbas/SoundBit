@@ -2,8 +2,9 @@
 
 use super::{Song, check_capacity};
 use crate::arrangement::{Track, check_bar};
-use crate::limits::MAX_TRACKS;
-use crate::{ModelError, PatternId, Removed, TrackId, TrackSettings};
+use crate::limits::{MAX_TRACKS, MAX_VOLUME_POINTS};
+use crate::position::sorted_points;
+use crate::{ModelError, PatternId, Removed, TrackId, TrackSettings, VolumePoint};
 
 impl Song {
     /// Tracks in arrangement order. Track *n* plays on chip-profile channel *n*.
@@ -49,6 +50,29 @@ impl Song {
         Ok(track.replace_settings(settings))
     }
 
+    /// Replaces a track's volume curve and returns the old one. Nothing changes on error.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModelError::UnknownTrack`] if there is no such track,
+    /// [`ModelError::LimitReached`] for too many points, [`ModelError::DuplicatePoint`] if two
+    /// share a position, and [`ModelError::BarOutOfRange`] or
+    /// [`ModelError::PositionOutsideBar`] if one lies outside the arrangement or its bar.
+    pub fn set_volume_curve(
+        &mut self,
+        id: TrackId,
+        points: Vec<VolumePoint>,
+    ) -> Result<Vec<VolumePoint>, ModelError> {
+        let steps_per_bar = self.timing.steps_per_bar();
+        let track = self
+            .tracks
+            .get_mut(id)
+            .ok_or(ModelError::UnknownTrack(id))?;
+        let limit = ("volume points", MAX_VOLUME_POINTS);
+        let points = sorted_points(points, |point| point.at, steps_per_bar, limit)?;
+        Ok(std::mem::replace(&mut track.volume_curve, points))
+    }
+
     /// Removes a track together with its clips.
     ///
     /// # Errors
@@ -65,7 +89,8 @@ impl Song {
     /// Returns [`ModelError::DuplicateId`] if the id is taken again,
     /// [`ModelError::LimitReached`] if the song is full, and
     /// [`ModelError::UnknownPattern`] if one of its clips refers to a pattern that no longer
-    /// exists.
+    /// exists. Points of its volume curve that its bars no longer have are rejected with
+    /// [`ModelError::PositionOutsideBar`].
     pub fn restore_track(&mut self, removed: Removed<TrackId, Track>) -> Result<(), ModelError> {
         check_capacity(self.tracks.len(), MAX_TRACKS, "tracks")?;
         self.check_track(&removed.value)?;
@@ -114,13 +139,17 @@ impl Song {
         Ok(lane.clear(bar))
     }
 
-    /// Checks that every clip of a track refers to an existing pattern at a valid bar.
+    /// Checks that every clip of a track refers to an existing pattern at a valid bar, and that
+    /// the points of its volume curve exist.
     pub(super) fn check_track(&self, track: &Track) -> Result<(), ModelError> {
         for (bar, pattern) in track.clips() {
             check_bar(bar)?;
             if !self.patterns.contains(pattern) {
                 return Err(ModelError::UnknownPattern(pattern));
             }
+        }
+        for point in track.volume_curve() {
+            point.at.check(self.timing.steps_per_bar())?;
         }
         Ok(())
     }

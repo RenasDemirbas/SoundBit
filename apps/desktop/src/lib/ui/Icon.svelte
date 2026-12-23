@@ -11,6 +11,7 @@
     | 'trash'
     | 'speaker'
     | 'mute'
+    | 'curve'
     | 'copy'
     | 'search'
     | 'help'
@@ -33,6 +34,7 @@
     trash: 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
     speaker: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7',
     mute: 'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6',
+    curve: 'M3 18c5 0 7-3 9-6s4-6 9-6',
     copy: 'M9 9h11v11H9zM5 15V4h11',
     search: 'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4.2-4.2',
     palette:

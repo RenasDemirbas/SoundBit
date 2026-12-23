@@ -1,4 +1,6 @@
-//! Toggling notes by clicking pattern grid cells.
+//! Toggling notes by clicking pattern grid cells, and dragging their ends.
+
+use std::num::NonZeroU16;
 
 use serde::Deserialize;
 use soundbit_app::Command;
@@ -13,6 +15,7 @@ pub(crate) struct NoteToggle {
     pitch: u8,
     length: u16,
 }
+
 impl NoteToggle {
     /// Removes the note of this pitch covering the cell, or adds one starting there. A new note
     /// is shortened so it fits in the bar and ends before the next note of the same pitch.
@@ -54,6 +57,26 @@ impl NoteToggle {
             .max(1);
         let note = Note::new(pitch, self.start, length).map_err(|error| error.to_string())?;
         Ok(PatternCommand::AddNotes(id, vec![note]).into())
+    }
+}
+
+/// A new length for a note, which may reach beyond the end of the bar.
+#[derive(Debug, Deserialize)]
+pub(crate) struct NoteResize {
+    pattern: u32,
+    start: u16,
+    pitch: u8,
+    length: NonZeroU16,
+}
+
+impl NoteResize {
+    pub(super) fn into_command(self) -> Result<Command, String> {
+        let pitch = Pitch::new(self.pitch).map_err(|error| error.to_string())?;
+        let key = NoteKey {
+            start: self.start,
+            pitch,
+        };
+        Ok(PatternCommand::ResizeNote(PatternId::new(self.pattern), key, self.length).into())
     }
 }
 
@@ -107,6 +130,22 @@ mod tests {
         toggle(&mut editor, pattern, 4, 4);
         assert_eq!(notes(&editor, pattern), [(4, 4)]);
         toggle(&mut editor, pattern, 6, 1);
+        assert_eq!(notes(&editor, pattern), []);
+    }
+
+    #[test]
+    fn dragging_holds_a_note_over_the_bar_line() {
+        let (mut editor, pattern) = editor();
+        toggle(&mut editor, pattern, 12, 4);
+        let json = format!(
+            r#"{{"kind": "resize_note", "pattern": {pattern}, "start": 12, "pitch": 60, "length": 20}}"#
+        );
+        let action: Action = serde_json::from_str(&json).expect("valid action");
+        let command = action.into_command(editor.song()).expect("valid");
+        editor.execute(command, Origin::User).expect("applies");
+        assert_eq!(notes(&editor, pattern), [(12, 20)]);
+        // A click on the part after the bar line removes the note.
+        toggle(&mut editor, pattern, 30, 1);
         assert_eq!(notes(&editor, pattern), []);
     }
 

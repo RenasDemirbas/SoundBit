@@ -5,7 +5,8 @@
 
 use soundbit_core::{
     ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, Removed,
-    Reverb, Scale, Song, SongMeta, TimeSettings, Track, TrackId, TrackSettings,
+    Reverb, Scale, Song, SongMeta, TempoPoint, TimeSettings, Track, TrackId, TrackSettings,
+    VolumePoint,
 };
 
 /// An entity created by a command.
@@ -24,6 +25,7 @@ pub enum Created {
 pub(crate) enum Edit {
     Meta(SongMeta),
     Timing(TimeSettings),
+    TempoPoints(Vec<TempoPoint>),
     Scale(Scale),
     ChipProfile(ChipProfile),
     LoopRange(Option<LoopRange>),
@@ -38,6 +40,7 @@ pub(crate) enum Edit {
     RestorePattern(Removed<PatternId, Pattern>),
     AddTrack(TrackSettings),
     TrackSettings(TrackId, TrackSettings),
+    VolumeCurve(TrackId, Vec<VolumePoint>),
     RemoveTrack(TrackId),
     RestoreTrack(Removed<TrackId, Track>),
     /// Places a pattern at a bar, or clears the bar when `pattern` is `None`.
@@ -95,6 +98,7 @@ impl Edit {
         Ok(match self {
             Self::Meta(meta) => undo(Self::Meta(song.set_meta(meta))),
             Self::Timing(timing) => undo(Self::Timing(song.set_timing(timing)?)),
+            Self::TempoPoints(points) => undo(Self::TempoPoints(song.set_tempo_points(points)?)),
             Self::Scale(scale) => undo(Self::Scale(song.set_scale(scale))),
             Self::ChipProfile(profile) => undo(Self::ChipProfile(song.set_chip_profile(profile))),
             Self::LoopRange(range) => undo(Self::LoopRange(song.set_loop_range(range))),
@@ -140,6 +144,9 @@ impl Edit {
                 id,
                 song.set_track_settings(id, settings)?,
             )),
+            Self::VolumeCurve(id, points) => {
+                undo(Self::VolumeCurve(id, song.set_volume_curve(id, points)?))
+            }
             Self::RemoveTrack(id) => undo(Self::RestoreTrack(song.remove_track(id)?)),
             Self::RestoreTrack(removed) => Applied::restored(
                 removed,

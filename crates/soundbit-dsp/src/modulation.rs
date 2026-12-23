@@ -16,6 +16,10 @@ pub struct PitchModParams {
     pub vibrato_hz: f64,
     /// Samples before the vibrato starts.
     pub vibrato_delay: u32,
+    /// Samples over which the vibrato grows to its full depth.
+    pub vibrato_fade: u32,
+    /// How far the vibrato moves the loudness: 0.1 is 10 % up and down.
+    pub vibrato_loudness: f64,
 }
 
 impl PitchModParams {
@@ -44,12 +48,30 @@ impl PitchModParams {
             vibrato_semitones: depth_cents / 100.0,
             vibrato_hz,
             vibrato_delay: samples(delay_ms),
+            vibrato_fade: 0,
+            vibrato_loudness: 0.0,
         }
     }
 
-    /// Whether the pitch never moves, so the oscillator frequency can be set once.
+    /// Lets the vibrato grow over `fade_ms` and move the loudness by `loudness` (0.1 is 10 %).
+    #[must_use]
+    pub fn with_swell(self, fade_ms: u16, loudness: f64, sample_rate: u32) -> Self {
+        let fade = u64::from(fade_ms) * u64::from(sample_rate) / 1_000;
+        Self {
+            vibrato_fade: u32::try_from(fade).unwrap_or(u32::MAX),
+            vibrato_loudness: loudness,
+            ..self
+        }
+    }
+
+    fn has_vibrato(&self) -> bool {
+        self.vibrato_semitones != 0.0 || self.vibrato_loudness != 0.0
+    }
+
+    /// Whether neither pitch nor loudness ever move, so the oscillator frequency can be set
+    /// once.
     pub fn is_static(&self) -> bool {
-        self.sweep_semitones == 0.0 && self.vibrato_semitones == 0.0
+        self.sweep_semitones == 0.0 && !self.has_vibrato()
     }
 }
 
@@ -59,6 +81,8 @@ pub struct PitchMod {
     params: PitchModParams,
     elapsed: u32,
     lfo: Phase,
+    /// Where the vibrato is right now, in `[-1, 1]`.
+    swing: f64,
 }
 
 impl PitchMod {
@@ -68,6 +92,7 @@ impl PitchMod {
         self.elapsed = 0;
         self.lfo.set_frequency(params.vibrato_hz, sample_rate);
         self.lfo.reset();
+        self.swing = 0.0;
     }
 
     /// Returns the current pitch offset in semitones and advances by one sample.
@@ -78,12 +103,22 @@ impl PitchMod {
             let remaining = 1.0 - f64::from(self.elapsed) / f64::from(params.sweep_samples);
             offset += params.sweep_semitones * remaining;
         }
-        if params.vibrato_semitones != 0.0 && self.elapsed >= params.vibrato_delay {
-            // The LFO starts at a zero crossing, so the vibrato fades in without a jump.
-            offset += params.vibrato_semitones * sine(self.lfo.tick());
+        if params.has_vibrato() && self.elapsed >= params.vibrato_delay {
+            // The LFO starts at a zero crossing, so the vibrato sets in without a jump.
+            self.swing = sine(self.lfo.tick());
+            let sounding = self.elapsed - params.vibrato_delay;
+            if sounding < params.vibrato_fade {
+                self.swing *= f64::from(sounding) / f64::from(params.vibrato_fade);
+            }
+            offset += params.vibrato_semitones * self.swing;
         }
         self.elapsed = self.elapsed.saturating_add(1);
         offset
+    }
+
+    /// Loudness factor that belongs to the last offset; 1 without vibrato.
+    pub fn gain(&self) -> f32 {
+        (1.0 + self.params.vibrato_loudness * self.swing) as f32
     }
 }
 
@@ -118,6 +153,31 @@ mod tests {
         assert!(
             (max - 0.5).abs() < 1e-3 && (min + 0.5).abs() < 1e-3,
             "{min}..{max}"
+        );
+    }
+
+    #[test]
+    fn vibrato_can_grow_and_move_the_loudness() {
+        let params = PitchModParams::new(0.0, 0, 50.0, 5.0, 100, SAMPLE_RATE);
+        let mut pitch = modulator(params.with_swell(1_000, 0.1, SAMPLE_RATE));
+        let depth = |pitch: &mut PitchMod, samples: usize| {
+            (0..samples)
+                .map(|_| {
+                    let offset = pitch.next_offset();
+                    assert!((f64::from(pitch.gain()) - (1.0 + offset / 5.0)).abs() < 1e-6);
+                    offset
+                })
+                .fold(0.0, f64::max)
+        };
+        assert!(depth(&mut pitch, 4_800) <= 0.0, "delay");
+        let early = depth(&mut pitch, 9_600);
+        assert!(early > 0.0 && early < 0.1, "{early}");
+        depth(&mut pitch, 48_000);
+        assert!((depth(&mut pitch, 48_000) - 0.5).abs() < 1e-3);
+        assert!(
+            !PitchModParams::default()
+                .with_swell(0, 0.1, 48_000)
+                .is_static()
         );
     }
 

@@ -177,11 +177,11 @@ async fn errors_tell_the_agent_what_to_fix() {
     let message = fails(
         &client,
         "pattern_add_notes",
-        json!({"id": 1, "notes": [{"note": "C3", "start": 15, "length": 4}]}),
+        json!({"id": 1, "notes": [{"note": "C3", "start": 16, "length": 4}]}),
     )
     .await;
     assert!(
-        message.contains("does not fit in a bar of 16 steps"),
+        message.contains("does not start in a bar of 16 steps"),
         "{message}"
     );
 
@@ -211,6 +211,152 @@ async fn errors_tell_the_agent_what_to_fix() {
         fails(&client, "history_undo", json!({})).await,
         "nothing to undo"
     );
+}
+
+#[tokio::test]
+async fn the_pedal_changes_per_bar_or_exactly() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(
+        &client,
+        "instrument_add_preset",
+        json!({"preset": "felt_piano"}),
+    )
+    .await;
+    for name in ["A", "B"] {
+        let pattern = json!({
+            "name": name, "instrument_id": 1,
+            "notes": [{"note": "C4", "start": 0, "length": 2}]
+        });
+        ok(&client, "pattern_create", pattern).await;
+    }
+    let both = ok(&client, "pattern_set_pedal", json!({"ids": [1, 2]})).await;
+    for pattern in both["patterns"].as_array().expect("list") {
+        assert_eq!(pattern["pedal"], json!([{"start": 0, "length": 16}]));
+    }
+    let undone = ok(&client, "history_undo", json!({})).await;
+    assert_eq!(undone["undone"], "AI: Change pedal of 2 patterns");
+
+    let halves = json!({"ids": [1], "change_at": [0, 8]});
+    let view = &ok(&client, "pattern_set_pedal", halves).await["patterns"][0];
+    let grid = view["grid"].as_str().expect("grid");
+    assert!(grid.contains("\n08 .    *\n"), "{grid}");
+    let exact = json!({"ids": [1], "spans": [{"start": 4, "length": 20}]});
+    ok(&client, "pattern_set_pedal", exact).await;
+    let pattern = ok(&client, "pattern_get", json!({"id": 1})).await;
+    assert_eq!(pattern["pedal"], json!([{"start": 4, "length": 20}]));
+
+    let overlapping = json!({"ids": [1], "spans": [
+        {"start": 0, "length": 9}, {"start": 8, "length": 4}
+    ]});
+    let message = fails(&client, "pattern_set_pedal", overlapping).await;
+    assert!(message.contains("end that one at step 8"), "{message}");
+    ok(
+        &client,
+        "pattern_set_pedal",
+        json!({"ids": [1], "spans": []}),
+    )
+    .await;
+    let pattern = ok(&client, "pattern_get", json!({"id": 1})).await;
+    assert_eq!(pattern["pedal"], json!([]));
+}
+
+#[tokio::test]
+async fn the_tempo_jumps_and_glides() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(
+        &client,
+        "instrument_add",
+        json!({"name": "Lead", "voice": {"type": "sine"}}),
+    )
+    .await;
+    let pattern = json!({"name": "A", "instrument_id": 1, "notes": [{"note": "C4", "start": 0}]});
+    ok(&client, "pattern_create", pattern).await;
+    ok(&client, "track_add", json!({"name": "T"})).await;
+    let place = json!({"track_id": 1, "pattern_id": 1, "start_bar": 0, "count": 4});
+    ok(&client, "arrangement_place", place).await;
+
+    let points = json!({"points": [
+        {"bar": 4, "bpm": 60, "change": "glide"}, {"bar": 2, "bpm": 60}
+    ]});
+    let song = ok(&client, "song_set_tempo", points).await;
+    assert_eq!(song["change"], "AI: Change tempo curve");
+    assert_eq!(
+        song["tempo_points"][0],
+        json!({"bar": 2, "step": 0, "bpm": 60, "change": "jump"})
+    );
+    // Two bars of 2 s and two of 4 s.
+    assert_eq!(song["length"]["seconds"], 12.0);
+
+    let wrong = json!({"points": [{"bar": 0, "bpm": 90}, {"bar": 1, "bpm": 900}]});
+    let message = fails(&client, "song_set_tempo", wrong).await;
+    assert!(message.starts_with("points[1]: bpm must be"), "{message}");
+    let song = ok(&client, "song_set_tempo", json!({"points": []})).await;
+    assert_eq!(song["length"]["seconds"], 8.0);
+    ok(&client, "history_undo", json!({})).await;
+    let song = ok(&client, "song_get", json!({})).await;
+    assert_eq!(song["length"]["seconds"], 12.0);
+}
+
+#[tokio::test]
+async fn volume_curves_shape_a_track() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(&client, "track_add", json!({"name": "Strings"})).await;
+    let points = json!({"id": 1, "points": [
+        {"bar": 2, "percent": 100}, {"bar": 0, "step": 8, "percent": 30}
+    ]});
+    let track = ok(&client, "track_set_volume_curve", points).await;
+    assert_eq!(track["change"], "AI: Change volume curve of track 1");
+    let curve = json!([
+        {"bar": 0, "step": 8, "percent": 30}, {"bar": 2, "step": 0, "percent": 100}
+    ]);
+    assert_eq!(track["volume_curve"], curve);
+
+    let wrong = json!({"id": 1, "points": [{"bar": 0, "percent": 120}]});
+    let message = fails(&client, "track_set_volume_curve", wrong).await;
+    assert!(message.starts_with("points[0]: level must be"), "{message}");
+    ok(&client, "track_update", json!({"id": 1, "volume": 90})).await;
+    let song = ok(&client, "song_get", json!({})).await;
+    assert_eq!(song["tracks"][0]["volume_curve"], curve);
+    ok(&client, "history_undo", json!({})).await;
+    ok(&client, "history_undo", json!({})).await;
+    let song = ok(&client, "song_get", json!({})).await;
+    assert_eq!(song["tracks"][0]["volume_curve"], json!([]));
+}
+
+#[tokio::test]
+async fn notes_are_held_over_bar_lines() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(
+        &client,
+        "instrument_add",
+        json!({"name": "Pad", "voice": {"type": "sine"}}),
+    )
+    .await;
+    let pattern = json!({
+        "name": "Long", "instrument_id": 1,
+        "notes": [{"note": "C4", "start": 8, "length": 40}]
+    });
+    let view = ok(&client, "pattern_create", pattern).await;
+    let grid = view["grid"].as_str().expect("grid");
+    assert!(grid.ends_with("15 |\n>> +32\n"), "{grid}");
+
+    ok(&client, "track_add", json!({"name": "Pad"})).await;
+    ok(&client, "track_add", json!({"name": "Other"})).await;
+    for (track, bar) in [(1, 0), (2, 3)] {
+        let place = json!({"track_id": track, "pattern_id": 1, "start_bar": bar});
+        ok(&client, "arrangement_place", place).await;
+    }
+    let song = ok(&client, "song_get", json!({})).await;
+    let arrangement = song["arrangement"].as_str().expect("grid");
+    let rows: Vec<_> = arrangement.lines().map(|row| &row[16..]).collect();
+    assert_eq!(rows[1], "   1   |   |   .", "{arrangement}");
+    // Four bars of two seconds; the second clip is held for two more.
+    assert_eq!(song["length"]["seconds"], 8.0);
+    assert_eq!(song["length"]["seconds_with_held_notes"], 12.0);
 }
 
 #[tokio::test]
@@ -323,6 +469,128 @@ async fn batch_placement_and_mix_reports() {
         tracks.iter().all(|track| track["rms"].as_f64() > Some(0.0)),
         "{export}"
     );
+    assert_eq!(export["loop_frames"], Value::Null);
+}
+
+/// A song of ten bars with a steady track, one that plays once, and a muted one.
+async fn compose_for_mixing(client: &Client) {
+    ok(
+        client,
+        "instrument_add",
+        json!({"name": "Lead", "voice": {"type": "sine"}}),
+    )
+    .await;
+    let pattern = json!({"name": "A", "instrument_id": 1,
+        "notes": [{"note": "A4", "start": 0, "length": 16}]});
+    ok(client, "pattern_create", pattern).await;
+    for (name, muted) in [("Steady", false), ("Once", false), ("Muted", true)] {
+        ok(client, "track_add", json!({"name": name, "muted": muted})).await;
+    }
+    let placements = json!({"placements": [
+        {"track_id": 1, "pattern_id": 1, "start_bar": 0, "count": 10},
+        {"track_id": 2, "pattern_id": 1, "start_bar": 9},
+        {"track_id": 3, "pattern_id": 1, "start_bar": 0, "count": 10},
+    ]});
+    ok(client, "arrangement_place_many", placements).await;
+}
+
+#[tokio::test]
+async fn levels_are_measured_per_section() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    let message = fails(&client, "mix_measure", json!({})).await;
+    assert!(message.contains("song is empty"), "{message}");
+    compose_for_mixing(&client).await;
+    ok(&client, "song_save", json!({"path": "song"})).await;
+
+    let measured = ok(&client, "mix_measure", json!({})).await;
+    assert_eq!(measured["sections"][1]["start_bar"], 8);
+    assert_eq!(measured["sections"][1]["end_bar"], 10);
+    let tracks = measured["song"]["tracks"].as_array().expect("tracks");
+    assert_eq!(tracks.len(), 2, "muted tracks are left out");
+    let (steady, once) = (&tracks[0], &tracks[1]);
+    let difference =
+        steady["lufs"].as_f64().expect("audible") - once["lufs"].as_f64().expect("audible");
+    // By RMS the second would be 10 dB quieter.
+    assert!(difference.abs() < 1.0, "{measured}");
+    assert_eq!(steady["sounding_percent"], 100.0);
+    assert_eq!(once["sounding_percent"], 10.0);
+    let silent = &measured["sections"][0]["tracks"][1];
+    assert_eq!(silent["lufs"], Value::Null);
+    assert_eq!(silent["peak_dbfs"], Value::Null);
+    assert_eq!(silent["sounding_percent"], 0.0);
+
+    let chosen = json!({"sections": [{"start_bar": 9, "end_bar": 10}]});
+    let chosen = ok(&client, "mix_measure", chosen).await;
+    assert_eq!(chosen["sections"].as_array().map(Vec::len), Some(1));
+    let wrong = json!({"sections": [{"start_bar": 9, "end_bar": 11}]});
+    let message = fails(&client, "mix_measure", wrong).await;
+    assert!(message.contains("the song has 10 bars"), "{message}");
+
+    let song = ok(&client, "song_get", json!({})).await;
+    assert_eq!(song["unsaved_changes"], false);
+    let files = std::fs::read_dir(dir.path()).expect("readable").count();
+    assert_eq!(files, 1, "measuring writes nothing");
+}
+
+#[tokio::test]
+async fn stems_are_exported_and_not_silently_replaced() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    compose_for_mixing(&client).await;
+    let export = json!({"path": "mix", "stems": true, "mode": "loop"});
+    let report = ok(&client, "export_wav", export.clone()).await;
+    assert_eq!(
+        report["stems"],
+        json!(["mix-1-Steady.wav", "mix-2-Once.wav"])
+    );
+    let size = |name: &str| {
+        std::fs::metadata(dir.path().join(name))
+            .expect("written")
+            .len()
+    };
+    assert_eq!(size("mix-1-Steady.wav"), size("mix-2-Once.wav"));
+
+    let message = fails(&client, "export_wav", export).await;
+    assert!(message.contains("mix-1-Steady.wav"), "{message}");
+    let again = json!({"path": "mix", "stems": true, "overwrite": true});
+    ok(&client, "export_wav", again).await;
+}
+
+#[tokio::test]
+async fn loops_are_exported_with_their_loop_points() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(&client, "instrument_add_preset", json!({"preset": "kick"})).await;
+    ok(
+        &client,
+        "pattern_create",
+        json!({"name": "Beat", "instrument_id": 1, "notes": [{"note": "C2", "start": 0}]}),
+    )
+    .await;
+    ok(&client, "track_add", json!({"name": "Drums"})).await;
+    ok(
+        &client,
+        "arrangement_place",
+        json!({"track_id": 1, "pattern_id": 1, "start_bar": 0, "count": 2}),
+    )
+    .await;
+
+    // One bar at 120 bpm and 48 kHz is 96000 frames.
+    ok(
+        &client,
+        "song_update",
+        json!({"loop_start": 1, "loop_end": 2}),
+    )
+    .await;
+    let export = ok(
+        &client,
+        "export_wav",
+        json!({"path": "loop", "mode": "loop"}),
+    )
+    .await;
+    assert_eq!(export["loop_frames"], json!({"start": 0, "end": 96_000}));
+    assert_eq!(export["seconds"], 2.0);
 }
 
 #[tokio::test]
@@ -342,6 +610,6 @@ async fn tool_schemas_are_stable() {
             })
         })
         .collect();
-    assert_eq!(summary.len(), 30);
+    assert_eq!(summary.len(), 34);
     insta::assert_json_snapshot!("tool_schemas", summary);
 }

@@ -2,7 +2,7 @@
 
 use thiserror::Error;
 
-use crate::{InstrumentId, PatternId, Pitch, TrackId};
+use crate::{InstrumentId, PatternId, Pitch, SongPosition, TrackId};
 
 /// A change was rejected because it would leave the song in an invalid state.
 ///
@@ -35,18 +35,27 @@ pub enum ModelError {
     #[error("note length must be at least 1 step")]
     ZeroLengthNote,
 
-    /// A note does not fit inside the bar.
+    /// A note starts after the end of the bar.
     #[error(
-        "note at step {start} with length {length} does not fit in a bar of {steps_per_bar} \
-         steps (steps are numbered from 0)"
+        "note at step {start} does not start in a bar of {steps_per_bar} steps (steps are \
+         numbered from 0; only its end may lie beyond the bar)"
     )]
     NoteOutsideBar {
         /// Start step of the note.
         start: u16,
-        /// Length of the note in steps.
-        length: u16,
         /// Steps available in one bar.
         steps_per_bar: u16,
+    },
+
+    /// A note is held for too long.
+    #[error("note at step {start} lasts {length} steps; at most {max} steps (16 bars) are allowed")]
+    NoteTooLong {
+        /// Start step of the note.
+        start: u16,
+        /// Length of the note in steps.
+        length: u16,
+        /// Longest allowed length in steps.
+        max: u32,
     },
 
     /// Two notes with the same pitch overlap in time within one pattern.
@@ -112,15 +121,66 @@ pub enum ModelError {
         end: u16,
     },
 
-    /// New time settings would cut off notes of an existing pattern.
+    /// A point is placed on a step that its bar does not have.
+    #[error("{position} does not exist: a bar has {steps_per_bar} steps, numbered from 0")]
+    PositionOutsideBar {
+        /// The rejected position.
+        position: SongPosition,
+        /// Steps available in one bar.
+        steps_per_bar: u16,
+    },
+
+    /// Two points of the same kind share a position.
+    #[error("there are two {what} at {position}; keep only one of them")]
+    DuplicatePoint {
+        /// Human-readable kind of the points.
+        what: &'static str,
+        /// The position they share.
+        position: SongPosition,
+    },
+
+    /// A pedal span without a duration.
+    #[error("the pedal span at step {start} must be at least 1 step long")]
+    EmptyPedalSpan {
+        /// Start step of the span.
+        start: u16,
+    },
+
+    /// The pedal is pressed while it is already down.
     #[error(
-        "{pattern} has notes up to step {needed}, which does not fit in {steps_per_bar} steps \
-         per bar; shorten or move those notes first"
+        "the pedal span at step {start} starts while the one from step {previous} is still down; \
+         end that one at step {start} or earlier"
+    )]
+    OverlappingPedal {
+        /// Start step of the later span.
+        start: u16,
+        /// Start step of the earlier span.
+        previous: u16,
+    },
+
+    /// A pedal span starts after the end of the bar or is too long.
+    #[error(
+        "the pedal span at step {start} with length {length} must start in the bar of \
+         {steps_per_bar} steps (numbered from 0) and last at most 16 bars"
+    )]
+    PedalOutsideBar {
+        /// Start step of the span.
+        start: u16,
+        /// Length of the span in steps.
+        length: u16,
+        /// Steps available in one bar.
+        steps_per_bar: u16,
+    },
+
+    /// Notes of an existing pattern would start after the end of the bar under new time settings.
+    #[error(
+        "{pattern} has notes that start in the first {needed} steps, but a bar would have only \
+         {steps_per_bar}; move those notes first"
     )]
     PatternDoesNotFit {
         /// The pattern that would no longer fit.
         pattern: PatternId,
-        /// Steps the pattern needs.
+        /// Steps a bar needs for every note to start in it.
         needed: u32,
         /// Steps per bar under the new time settings.
         steps_per_bar: u16,

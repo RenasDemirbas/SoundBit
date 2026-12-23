@@ -1,6 +1,5 @@
 ---
 source: crates/soundbit-mcp/tests/protocol.rs
-assertion_line: 349
 expression: summary
 ---
 [
@@ -197,10 +196,41 @@ expression: summary
   },
   {
     "annotations": null,
-    "description": "Renders the song to a 16-bit stereo WAV file in the workspace so the user can listen to it. Rendering is deterministic. Reports the peak and RMS level of the mix and of every track, so you can balance the mix without hearing it.",
+    "description": "Renders the song to a 16-bit stereo WAV file in the workspace so the user can listen to it. Rendering is deterministic. Reports the peak and RMS level of the mix and of every track, so you can balance the mix without hearing it. Can also export a seamless loop for games, and every track as a file of its own.",
     "input_schema": {
+      "$defs": {
+        "ExportMode": {
+          "description": "What part of the song to export.",
+          "oneOf": [
+            {
+              "const": "song",
+              "description": "The song once, with its release and reverb tail.",
+              "type": "string"
+            },
+            {
+              "const": "loop",
+              "description": "Only the loop region (or the whole song without one) as a seamless loop.",
+              "type": "string"
+            },
+            {
+              "const": "intro_and_loop",
+              "description": "Everything from the start of the song, ending with a seamless loop.",
+              "type": "string"
+            }
+          ]
+        }
+      },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "mode": {
+          "$ref": "#/$defs/ExportMode",
+          "description": "Defaults to \"song\". Use \"loop\" for game music and ambience that repeats; the file is\nexactly as long as the loop and carries loop points."
+        },
+        "overwrite": {
+          "default": false,
+          "description": "With `stems`: replace files that exist already instead of refusing.",
+          "type": "boolean"
+        },
         "path": {
           "description": "Path relative to the workspace, e.g. `renders/theme.wav`.",
           "type": "string"
@@ -213,6 +243,11 @@ expression: summary
             "integer",
             "null"
           ]
+        },
+        "stems": {
+          "default": false,
+          "description": "Also write every unmuted track as a WAV file of its own, with its share of the reverb,\nnext to `path`: `theme-1-Bass.wav`, `theme-2-Lead.wav`. They are exactly as long as the\nmix (32-bit float, before the master limiter). To only check levels use `mix_measure`.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -253,7 +288,7 @@ expression: summary
   },
   {
     "annotations": null,
-    "description": "Adds an instrument: a voice (pulse, triangle, sawtooth, sine, noise, wavetable or fm) with envelope, optional sound shaping (pitch envelope, vibrato, unison, filter), volume, pan and reverb send. Returns its id. See reference_get for voice parameters; instrument_add_preset is quicker for common sounds.",
+    "description": "Adds an instrument: a voice (pulse, triangle, sawtooth, sine, noise, wavetable, fm, flute or modal) with envelope, optional sound shaping (pitch envelope, vibrato, unison, filter), volume, pan and reverb send. Returns its id. See reference_get for voice parameters; instrument_add_preset is quicker for common sounds.",
     "input_schema": {
       "$defs": {
         "DutyCycle": {
@@ -453,6 +488,62 @@ expression: summary
           },
           "type": "object"
         },
+        "HumanizeInput": {
+          "description": "Small deviations from note to note, like a player's. They depend only on the note's place in\nthe song, so every render sounds the same.",
+          "properties": {
+            "pitch_cents": {
+              "description": "Largest pitch deviation in cents, 0-50; 3-6 suits flute and strings. Leave a piano at 0.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "timing_ms": {
+              "description": "Longest delay of a note in milliseconds, 0-50; 8-20 sounds natural and loosens chords.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "volume_percent": {
+              "description": "Largest change of the velocity in percent, 0-50; 8-15 sounds natural.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "ModalModelInput": {
+          "description": "Acoustic instrument of a modal voice.",
+          "oneOf": [
+            {
+              "const": "kalimba",
+              "description": "Thumb piano: soft and nearly pure, C4-C6.",
+              "type": "string"
+            },
+            {
+              "const": "guitar",
+              "description": "Nylon-string classical guitar, E2-E5.",
+              "type": "string"
+            },
+            {
+              "const": "piano",
+              "description": "Piano, A0-C8. Use `pattern_set_pedal` for its sustain pedal.",
+              "type": "string"
+            }
+          ]
+        },
         "NoiseMode": {
           "enum": [
             "long",
@@ -527,6 +618,26 @@ expression: summary
             },
             "depth_cents": {
               "description": "Depth in cents either side of the note, 0-100; 10-25 sounds natural. 0 turns vibrato\noff.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "fade_ms": {
+              "description": "Milliseconds the vibrato takes to grow to full depth after the delay, 0-10000; 300-600\nsounds sung or blown, 0 starts at once.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "loudness_percent": {
+              "description": "How far it moves the loudness too, in percent up and down, 0-50; 5-12 suits winds.",
               "format": "uint8",
               "maximum": 255,
               "minimum": 0,
@@ -699,6 +810,107 @@ expression: summary
                 "type"
               ],
               "type": "object"
+            },
+            {
+              "description": "Blown flute, from ocarina to concert flute. Louder notes are brighter. Combine it with a\nslow vibrato.",
+              "properties": {
+                "breath": {
+                  "description": "Breath noise in percent, 0-100. Defaults to 35.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "brightness": {
+                  "description": "Overtones in percent, 0-100. Defaults to 45; an ocarina has about 10.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "puff": {
+                  "description": "Puff of air at the start of each note in percent, 0-100. Defaults to 40.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "const": "flute",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Struck or plucked acoustic instrument that rings by itself. Louder notes are brighter.\nOf the envelope only `release_ms` counts: how quickly a note is damped when it ends.",
+              "properties": {
+                "body": {
+                  "description": "Resonance of the wooden body in percent, 0-100. Defaults to 50.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "brightness": {
+                  "description": "High partials in percent, 0-100. Defaults to 50, the natural instrument.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "decay": {
+                  "description": "How long notes ring, 0-100. Defaults to 50; every 25 more doubles the time.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "model": {
+                  "$ref": "#/$defs/ModalModelInput",
+                  "description": "The instrument."
+                },
+                "strike": {
+                  "description": "Finger or hammer noise in percent, 0-100. Defaults to 50.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "const": "modal",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "model"
+              ],
+              "type": "object"
             }
           ]
         }
@@ -712,6 +924,17 @@ expression: summary
         "filter": {
           "$ref": "#/$defs/FilterInput",
           "description": "Resonant filter."
+        },
+        "humanize": {
+          "$ref": "#/$defs/HumanizeInput",
+          "description": "Small deviations in pitch, volume and timing from note to note."
+        },
+        "let_ring": {
+          "description": "true lets notes ring until they have died away, ignoring their written length: a sustain\npedal for piano, open strings for guitar and kalimba. Only for modal voices and\nenvelopes with sustain 0.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "name": {
           "description": "Display name, e.g. \"Lead\" or \"Kick\".",
@@ -1021,6 +1244,62 @@ expression: summary
           },
           "type": "object"
         },
+        "HumanizeInput": {
+          "description": "Small deviations from note to note, like a player's. They depend only on the note's place in\nthe song, so every render sounds the same.",
+          "properties": {
+            "pitch_cents": {
+              "description": "Largest pitch deviation in cents, 0-50; 3-6 suits flute and strings. Leave a piano at 0.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "timing_ms": {
+              "description": "Longest delay of a note in milliseconds, 0-50; 8-20 sounds natural and loosens chords.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "volume_percent": {
+              "description": "Largest change of the velocity in percent, 0-50; 8-15 sounds natural.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "ModalModelInput": {
+          "description": "Acoustic instrument of a modal voice.",
+          "oneOf": [
+            {
+              "const": "kalimba",
+              "description": "Thumb piano: soft and nearly pure, C4-C6.",
+              "type": "string"
+            },
+            {
+              "const": "guitar",
+              "description": "Nylon-string classical guitar, E2-E5.",
+              "type": "string"
+            },
+            {
+              "const": "piano",
+              "description": "Piano, A0-C8. Use `pattern_set_pedal` for its sustain pedal.",
+              "type": "string"
+            }
+          ]
+        },
         "NoiseMode": {
           "enum": [
             "long",
@@ -1095,6 +1374,26 @@ expression: summary
             },
             "depth_cents": {
               "description": "Depth in cents either side of the note, 0-100; 10-25 sounds natural. 0 turns vibrato\noff.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "fade_ms": {
+              "description": "Milliseconds the vibrato takes to grow to full depth after the delay, 0-10000; 300-600\nsounds sung or blown, 0 starts at once.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "loudness_percent": {
+              "description": "How far it moves the loudness too, in percent up and down, 0-50; 5-12 suits winds.",
               "format": "uint8",
               "maximum": 255,
               "minimum": 0,
@@ -1267,6 +1566,107 @@ expression: summary
                 "type"
               ],
               "type": "object"
+            },
+            {
+              "description": "Blown flute, from ocarina to concert flute. Louder notes are brighter. Combine it with a\nslow vibrato.",
+              "properties": {
+                "breath": {
+                  "description": "Breath noise in percent, 0-100. Defaults to 35.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "brightness": {
+                  "description": "Overtones in percent, 0-100. Defaults to 45; an ocarina has about 10.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "puff": {
+                  "description": "Puff of air at the start of each note in percent, 0-100. Defaults to 40.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "const": "flute",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Struck or plucked acoustic instrument that rings by itself. Louder notes are brighter.\nOf the envelope only `release_ms` counts: how quickly a note is damped when it ends.",
+              "properties": {
+                "body": {
+                  "description": "Resonance of the wooden body in percent, 0-100. Defaults to 50.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "brightness": {
+                  "description": "High partials in percent, 0-100. Defaults to 50, the natural instrument.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "decay": {
+                  "description": "How long notes ring, 0-100. Defaults to 50; every 25 more doubles the time.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "model": {
+                  "$ref": "#/$defs/ModalModelInput",
+                  "description": "The instrument."
+                },
+                "strike": {
+                  "description": "Finger or hammer noise in percent, 0-100. Defaults to 50.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "const": "modal",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "model"
+              ],
+              "type": "object"
             }
           ]
         }
@@ -1281,11 +1681,22 @@ expression: summary
           "$ref": "#/$defs/FilterInput",
           "description": "Resonant filter."
         },
+        "humanize": {
+          "$ref": "#/$defs/HumanizeInput",
+          "description": "Small deviations in pitch, volume and timing from note to note."
+        },
         "id": {
           "description": "Instrument id.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "let_ring": {
+          "description": "true lets notes ring until they have died away, ignoring their written length: a sustain\npedal for piano, open strings for guitar and kalimba. Only for modal voices and\nenvelopes with sustain 0.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "name": {
           "description": "New name.",
@@ -1356,6 +1767,52 @@ expression: summary
     "name": "instrument_update"
   },
   {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Measures how loud the mix and every unmuted track are, for the whole song and per section, without writing a file. `lufs` is the loudness people hear (ITU-R BS.1770) while something plays, so compare tracks by it. `sounding_percent` is the share of the time in which the track is heard: a low value means it plays rarely, not that it is quiet. `null` is silence.",
+    "input_schema": {
+      "$defs": {
+        "SectionInput": {
+          "description": "Bars to measure together.",
+          "properties": {
+            "end_bar": {
+              "description": "Bar after the last one.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start_bar": {
+              "description": "First bar, counted from 0.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "start_bar",
+            "end_bar"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "sections": {
+          "description": "Sections of the song, at most 128. Defaults to sections of 8 bars.",
+          "items": {
+            "$ref": "#/$defs/SectionInput"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "name": "mix_measure"
+  },
+  {
     "annotations": null,
     "description": "Adds notes to a pattern, keeping the existing ones. Fails if a note overlaps an existing note of the same pitch.",
     "input_schema": {
@@ -1365,7 +1822,7 @@ expression: summary
           "properties": {
             "length": {
               "default": 1,
-              "description": "Duration in steps. Defaults to 1.",
+              "description": "Duration in steps. May reach past the end of the bar, to hold the note over the bar line.\nDefaults to 1.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1376,7 +1833,7 @@ expression: summary
               "type": "string"
             },
             "start": {
-              "description": "First step of the note, counted from 0.",
+              "description": "First step of the note, counted from 0. Must be inside the bar.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1434,7 +1891,7 @@ expression: summary
           "properties": {
             "length": {
               "default": 1,
-              "description": "Duration in steps. Defaults to 1.",
+              "description": "Duration in steps. May reach past the end of the bar, to hold the note over the bar line.\nDefaults to 1.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1445,7 +1902,7 @@ expression: summary
               "type": "string"
             },
             "start": {
-              "description": "First step of the note, counted from 0.",
+              "description": "First step of the note, counted from 0. Must be inside the bar.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1482,7 +1939,7 @@ expression: summary
           "type": "string"
         },
         "notes": {
-          "description": "Notes; may be empty. Notes must fit in one bar (`start + length <= steps_per_bar`).",
+          "description": "Notes; may be empty. Notes must start in the bar (`start < steps_per_bar`) and may be held\npast its end.",
           "items": {
             "$ref": "#/$defs/NoteInput"
           },
@@ -1528,7 +1985,7 @@ expression: summary
     "annotations": {
       "readOnlyHint": true
     },
-    "description": "Returns a pattern's notes, a tracker grid (one row per step; note names where notes start, '|' while held, '.' when silent; chords use several columns) and where it is placed.",
+    "description": "Returns a pattern's notes, a tracker grid (one row per step; note names where notes start, '|' while held, '.' when silent; chords use several columns; an extra last column 'ped' shows the sustain pedal: '*' where it goes down, '|' while down) and where it is placed. A last row '>>' shows how many steps each note is held past the end of the bar.",
     "input_schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1629,7 +2086,7 @@ expression: summary
           "properties": {
             "length": {
               "default": 1,
-              "description": "Duration in steps. Defaults to 1.",
+              "description": "Duration in steps. May reach past the end of the bar, to hold the note over the bar line.\nDefaults to 1.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1640,7 +2097,7 @@ expression: summary
               "type": "string"
             },
             "start": {
-              "description": "First step of the note, counted from 0.",
+              "description": "First step of the note, counted from 0. Must be inside the bar.",
               "format": "uint16",
               "maximum": 65535,
               "minimum": 0,
@@ -1687,6 +2144,78 @@ expression: summary
       "type": "object"
     },
     "name": "pattern_set_notes"
+  },
+  {
+    "annotations": null,
+    "description": "Sets when the sustain pedal is down in one or more patterns, replacing their old pedal: notes that end meanwhile ring on until it is lifted. With only `ids`, the pedal is renewed at the start of every bar. Lift it wherever the harmony changes. No effect on instruments with let_ring.",
+    "input_schema": {
+      "$defs": {
+        "PedalInput": {
+          "description": "A time during which the pedal is down.",
+          "properties": {
+            "length": {
+              "description": "Steps until it is lifted. May reach past the end of the bar.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start": {
+              "description": "Step at which the pedal goes down, counted from 0. Must be inside the bar.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "start",
+            "length"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "change_at": {
+          "description": "Steps at which the pedal is lifted and pressed again. It stays down in between and until\nthe end of the bar. `[0]` renews it every bar and is the default; `[0, 8]` changes it in\nthe middle of a 16-step bar as well.",
+          "items": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ids": {
+          "description": "Pattern ids; all of them get the same pedal.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "spans": {
+          "description": "Exact times at which the pedal is down, instead of `change_at`. `[]` removes the pedal.",
+          "items": {
+            "$ref": "#/$defs/PedalInput"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "type": "object"
+    },
+    "name": "pattern_set_pedal"
   },
   {
     "annotations": null,
@@ -1895,6 +2424,79 @@ expression: summary
   },
   {
     "annotations": null,
+    "description": "Replaces the song's tempo points, at which the tempo jumps or glides to a new value: ritardando, accelerando, a slower section. Before the first point the song's bpm applies.",
+    "input_schema": {
+      "$defs": {
+        "TempoChange": {
+          "enum": [
+            "jump",
+            "glide"
+          ],
+          "type": "string"
+        },
+        "TempoPointInput": {
+          "description": "A place in the song at which a tempo is reached.",
+          "properties": {
+            "bar": {
+              "description": "Bar, counted from 0. The bar after the last one is allowed, to end a glide there.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bpm": {
+              "description": "Tempo in beats per minute, 20-400.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "change": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TempoChange"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "\"jump\" (default) starts the tempo here; \"glide\" moves to it evenly from the previous\npoint, or from the start of the song."
+            },
+            "step": {
+              "default": 0,
+              "description": "Step within the bar, counted from 0. Defaults to 0.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bar",
+            "bpm"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "points": {
+          "description": "All tempo points, in any order. `[]` removes them.",
+          "items": {
+            "$ref": "#/$defs/TempoPointInput"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "type": "object"
+    },
+    "name": "song_set_tempo"
+  },
+  {
+    "annotations": null,
     "description": "Changes song-wide settings: title, author, tempo, grid, swing, key and scale, chip profile, loop region or reverb room. Only the given fields change; all changes are one undo step.",
     "input_schema": {
       "$defs": {
@@ -1938,7 +2540,7 @@ expression: summary
           ]
         },
         "beats_per_bar": {
-          "description": "Beats per bar, 1-16. Fails if existing notes would no longer fit in a bar.",
+          "description": "Beats per bar, 1-16. Fails if existing notes would no longer start in a bar.",
           "format": "uint8",
           "maximum": 255,
           "minimum": 0,
@@ -1948,7 +2550,7 @@ expression: summary
           ]
         },
         "bpm": {
-          "description": "Tempo in beats per minute, 20-400.",
+          "description": "Tempo in beats per minute, 20-400. Applies up to the first tempo point (`song_set_tempo`).",
           "format": "uint16",
           "maximum": 65535,
           "minimum": 0,
@@ -2124,6 +2726,68 @@ expression: summary
       "type": "object"
     },
     "name": "track_remove"
+  },
+  {
+    "annotations": null,
+    "description": "Replaces a track's volume curve: points in percent of its volume with straight lines in between. It also shapes notes that are already sounding, so held strings can swell. Without points the volume is constant.",
+    "input_schema": {
+      "$defs": {
+        "VolumePointInput": {
+          "description": "A place in the song at which a level is reached.",
+          "properties": {
+            "bar": {
+              "description": "Bar, counted from 0. The bar after the last one is allowed, to end a fade there.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "percent": {
+              "description": "Level in percent of the track's volume, 0-100.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "step": {
+              "default": 0,
+              "description": "Step within the bar, counted from 0. Defaults to 0.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bar",
+            "percent"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "description": "Track id.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points": {
+          "description": "All points, in any order. `[]` removes the curve.",
+          "items": {
+            "$ref": "#/$defs/VolumePointInput"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "points"
+      ],
+      "type": "object"
+    },
+    "name": "track_set_volume_curve"
   },
   {
     "annotations": null,

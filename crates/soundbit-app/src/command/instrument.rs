@@ -5,7 +5,7 @@ use soundbit_core::{
     Voice, Volume,
 };
 
-use super::{FilterChanges, PitchEnvelopeChanges, UnisonChanges, VibratoChanges};
+use super::{FilterChanges, HumanizeChanges, PitchEnvelopeChanges, UnisonChanges, VibratoChanges};
 use crate::CommandError;
 use crate::edit::Edit;
 
@@ -57,6 +57,10 @@ pub struct InstrumentChanges {
     pub pan: Option<Pan>,
     /// New reverb send.
     pub reverb_send: Option<ReverbSend>,
+    /// Whether notes ring until they have died away.
+    pub let_ring: Option<bool>,
+    /// Changes to the deviations from note to note.
+    pub humanize: HumanizeChanges,
 }
 
 impl InstrumentChanges {
@@ -73,6 +77,8 @@ impl InstrumentChanges {
             volume: self.volume.unwrap_or(instrument.volume),
             pan: self.pan.unwrap_or(instrument.pan),
             reverb_send: self.reverb_send.unwrap_or(instrument.reverb_send),
+            let_ring: self.let_ring.unwrap_or(instrument.let_ring),
+            humanize: self.humanize.applied_to(instrument.humanize),
         }
     }
 }

@@ -11,7 +11,8 @@ use soundbit_app::{Created, Outcome, PresetLibrary, Session};
 use super::{ToolResult, attempt, created, refuse};
 use crate::SoundBitServer;
 use crate::input::{
-    EnvelopeInput, FilterInput, PitchEnvelopeInput, UnisonInput, VibratoInput, VoiceInput, optional,
+    EnvelopeInput, FilterInput, HumanizeInput, PitchEnvelopeInput, UnisonInput, VibratoInput,
+    VoiceInput, optional,
 };
 use crate::view::instrument_view;
 
@@ -41,6 +42,13 @@ pub(crate) struct InstrumentSettingsInput {
     /// Share sent to the song's reverb in percent, 0-100; 20-50 places an instrument in a
     /// room, 0 keeps it dry (kicks and basses usually stay dry).
     reverb_send_percent: Option<u8>,
+    /// true lets notes ring until they have died away, ignoring their written length: a sustain
+    /// pedal for piano, open strings for guitar and kalimba. Only for modal voices and
+    /// envelopes with sustain 0.
+    let_ring: Option<bool>,
+    /// Small deviations in pitch, volume and timing from note to note.
+    #[serde(default)]
+    humanize: HumanizeInput,
 }
 
 impl InstrumentSettingsInput {
@@ -54,6 +62,8 @@ impl InstrumentSettingsInput {
             volume: optional(self.volume)?,
             pan: optional(self.pan)?,
             reverb_send: optional(self.reverb_send_percent)?,
+            let_ring: self.let_ring,
+            humanize: self.humanize.to_changes()?,
             ..InstrumentChanges::default()
         })
     }
@@ -149,7 +159,7 @@ fn show_created(session: &Session, outcome: &Outcome) -> serde_json::Value {
 impl SoundBitServer {
     #[tool(
         description = "Adds an instrument: a voice (pulse, triangle, sawtooth, sine, noise, \
-                       wavetable or fm) with envelope, optional sound shaping (pitch envelope, \
+                       wavetable, fm, flute or modal) with envelope, optional sound shaping (pitch envelope, \
                        vibrato, unison, filter), volume, pan and reverb send. Returns its id. \
                        See reference_get for voice parameters; instrument_add_preset is quicker \
                        for common sounds."

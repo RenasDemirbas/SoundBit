@@ -33,18 +33,56 @@ fn pattern_must_reference_existing_instrument() {
 }
 
 #[test]
-fn notes_must_fit_in_the_bar() {
+fn notes_must_start_in_the_bar() {
     let demo = demo_song();
     let mut song = demo.song;
-    let result = song.add_pattern(pattern("Long", demo.lead, &[note("C4", 14, 4)]));
+    let result = song.add_pattern(pattern("Late", demo.lead, &[note("C4", 16, 1)]));
     assert_eq!(
         result,
         Err(ModelError::NoteOutsideBar {
-            start: 14,
-            length: 4,
+            start: 16,
             steps_per_bar: 16
         })
     );
+    let held = song.add_pattern(pattern("Held", demo.lead, &[note("C4", 14, 16 * 16)]));
+    assert!(held.is_ok());
+    let result = song.add_pattern(pattern("Endless", demo.lead, &[note("C4", 0, 16 * 16 + 1)]));
+    assert!(matches!(result, Err(ModelError::NoteTooLong { .. })));
+}
+
+/// `(pitch, start, end, held)` of everything on the lead track.
+fn placed(demo: &common::Demo) -> Vec<(String, u32, u32, bool)> {
+    demo.song
+        .placed_notes(demo.lead_track)
+        .iter()
+        .map(|n| (n.note.pitch.to_string(), n.start, n.end, n.held))
+        .collect()
+}
+
+#[test]
+fn held_notes_last_until_the_same_pitch_starts_again() {
+    let mut demo = demo_song();
+    // Clips on bars 1 and 3 of 16 steps each.
+    let held = [note("C5", 0, 40), note("E5", 4, 2), note("G5", 12, 30)];
+    let held = pattern("Held", demo.lead, &held);
+    let old = demo.song.replace_pattern(demo.melody, held).expect("valid");
+    assert_eq!(
+        placed(&demo),
+        [
+            ("C5".into(), 16, 48, true),
+            ("E5".into(), 20, 22, false),
+            ("G5".into(), 28, 58, true),
+            ("C5".into(), 48, 88, true),
+            ("E5".into(), 52, 54, false),
+            ("G5".into(), 60, 90, true),
+        ]
+    );
+    // The arrangement ends at step 64; an eighth of a second per step.
+    assert!((demo.song.length_seconds() - 8.0).abs() < 1e-9);
+    assert!((demo.song.playing_seconds() - 11.25).abs() < 1e-9);
+    demo.song.replace_pattern(demo.melody, old).expect("valid");
+    assert!(placed(&demo).iter().all(|(.., held)| !held));
+    assert!((demo.song.playing_seconds() - 8.0).abs() < 1e-9);
 }
 
 #[test]
@@ -65,7 +103,7 @@ fn replace_pattern_returns_previous_version() {
 fn rejected_edit_leaves_song_unchanged() {
     let demo = demo_song();
     let mut song = demo.song.clone();
-    let invalid = pattern("Melody", demo.lead, &[note("C4", 15, 2)]);
+    let invalid = pattern("Melody", demo.lead, &[note("C4", 16, 2)]);
     assert!(song.replace_pattern(demo.melody, invalid).is_err());
     assert_eq!(song, demo.song);
 }
@@ -126,7 +164,7 @@ fn shrinking_the_bar_requires_patterns_to_fit() {
         steps_per_beat: StepsPerBeat::new(3).expect("in range"),
         ..TimeSettings::default()
     };
-    // The demo's notes end exactly at step 12, so a 12-step bar still fits.
+    // The demo's last notes start at step 8, so a 12-step bar still fits.
     assert!(song.set_timing(three_quarter).is_ok());
     assert_eq!(song.timing().steps_per_bar(), 12);
 

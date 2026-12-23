@@ -28,10 +28,10 @@ pub(crate) struct UnisonPatch {
 }
 
 impl UnisonPatch {
-    /// Layers spread evenly from `-detune` to `+detune` cents. Noise has no pitch to detune,
-    /// so it always plays a single layer.
+    /// Layers spread evenly from `-detune` to `+detune` cents. Noise has no pitch to detune and
+    /// a modal voice already consists of many partials, so both always play a single layer.
     pub(crate) fn compile(unison: Unison, voice: &Voice) -> Self {
-        let layers = if matches!(voice, Voice::Noise { .. }) {
+        let layers = if matches!(voice, Voice::Noise { .. } | Voice::Modal(_)) {
             1
         } else {
             usize::from(unison.voices.get()).clamp(1, MAX_UNISON)
@@ -67,17 +67,17 @@ pub(crate) fn pitch_params(
     } else {
         f64::from(sweep.semitones.get())
     };
-    let depth = if vibrato.is_off() {
-        0.0
-    } else {
-        f64::from(vibrato.depth.get())
-    };
     PitchModParams::new(
         sweep_semitones,
         sweep.time.get(),
-        depth,
+        f64::from(vibrato.depth.get()),
         f64::from(vibrato.rate.get()) / 10.0,
         vibrato.delay.get(),
+        sample_rate,
+    )
+    .with_swell(
+        vibrato.fade.get(),
+        f64::from(vibrato.loudness.get()) / 100.0,
         sample_rate,
     )
 }

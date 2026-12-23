@@ -10,9 +10,10 @@ use soundbit_app::model::{Note, Pitch, Velocity};
 pub(crate) struct NoteInput {
     /// Note name with octave: "C4" is middle C; also "F#3", "Bb5".
     pub(crate) note: String,
-    /// First step of the note, counted from 0.
+    /// First step of the note, counted from 0. Must be inside the bar.
     pub(crate) start: u16,
-    /// Duration in steps. Defaults to 1.
+    /// Duration in steps. May reach past the end of the bar, to hold the note over the bar line.
+    /// Defaults to 1.
     #[serde(default = "one_step")]
     pub(crate) length: u16,
     /// MIDI velocity 1-127. Defaults to 100.
