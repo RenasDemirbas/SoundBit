@@ -35,11 +35,13 @@ pub enum ModalModel {
     Kalimba,
     /// Classical guitar with nylon strings.
     Guitar,
+    /// Piano, from a soft felt upright to a concert grand.
+    Piano,
 }
 
 impl ModalModel {
     /// Every model.
-    pub const ALL: [Self; 2] = [Self::Kalimba, Self::Guitar];
+    pub const ALL: [Self; 3] = [Self::Kalimba, Self::Guitar, Self::Piano];
 }
 
 impl fmt::Display for ModalModel {
@@ -47,6 +49,7 @@ impl fmt::Display for ModalModel {
         f.write_str(match self {
             Self::Kalimba => "kalimba",
             Self::Guitar => "guitar",
+            Self::Piano => "piano",
         })
     }
 }

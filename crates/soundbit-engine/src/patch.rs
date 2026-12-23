@@ -9,6 +9,12 @@ use soundbit_dsp::{
 
 use crate::shaping::{FilterPatch, UnisonPatch, pitch_params, reverb_send};
 
+/// Above every MIDI pitch.
+const NEVER: u8 = 128;
+
+/// Lowest piano key without a damper: F#6. The short strings above die away quickly anyway.
+const PIANO_UNDAMPED: u8 = 90;
+
 /// Highest value of a 4-bit wavetable sample.
 const WAVE_LEVEL_MAX: f32 = 15.0;
 
@@ -63,8 +69,8 @@ pub(crate) struct Patch {
     pub(crate) filter: Option<FilterPatch>,
     /// Mono gain into the reverb, including the instrument's volume.
     pub(crate) reverb_send: f32,
-    /// Whether notes ring until they have died away by themselves.
-    pub(crate) rings: bool,
+    /// Lowest pitch whose notes ring until they have died away by themselves.
+    rings_from: u8,
 }
 
 impl Patch {
@@ -78,8 +84,36 @@ impl Patch {
             unison: UnisonPatch::compile(instrument.unison, &instrument.voice),
             filter: FilterPatch::compile(instrument.filter),
             reverb_send: reverb_send(instrument),
-            rings: instrument.let_ring && dies_away(instrument),
+            rings_from: rings_from(instrument),
         }
+    }
+
+    /// Whether a note at `pitch` ignores its written end.
+    pub(crate) fn rings_at(&self, pitch: u8) -> bool {
+        pitch >= self.rings_from
+    }
+
+    /// Whether any note can ignore its written end.
+    pub(crate) fn rings(&self) -> bool {
+        self.rings_from < NEVER
+    }
+}
+
+/// With `let_ring` every note rings, and on a piano always the highest ones.
+fn rings_from(instrument: &Instrument) -> u8 {
+    let is_piano = matches!(
+        instrument.voice,
+        Voice::Modal(ModalVoice {
+            model: soundbit_core::ModalModel::Piano,
+            ..
+        })
+    );
+    if instrument.let_ring && dies_away(instrument) {
+        0
+    } else if is_piano {
+        PIANO_UNDAMPED
+    } else {
+        NEVER
     }
 }
 
@@ -151,6 +185,7 @@ fn modal_params(voice: ModalVoice) -> ModalParams {
         model: match voice.model {
             soundbit_core::ModalModel::Kalimba => ModalModel::Kalimba,
             soundbit_core::ModalModel::Guitar => ModalModel::Guitar,
+            soundbit_core::ModalModel::Piano => ModalModel::Piano,
         },
         brightness: share(voice.brightness.get()),
         decay: share(voice.decay.get()),

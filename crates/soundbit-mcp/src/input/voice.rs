@@ -19,6 +19,8 @@ pub(crate) enum ModalModelInput {
     Kalimba,
     /// Nylon-string classical guitar, E2-E5.
     Guitar,
+    /// Piano, A0-C8. `let_ring` is its sustain pedal.
+    Piano,
 }
 
 impl From<ModalModelInput> for ModalModel {
@@ -26,6 +28,7 @@ impl From<ModalModelInput> for ModalModel {
         match model {
             ModalModelInput::Kalimba => Self::Kalimba,
             ModalModelInput::Guitar => Self::Guitar,
+            ModalModelInput::Piano => Self::Piano,
         }
     }
 }

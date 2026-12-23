@@ -56,8 +56,8 @@ pub(crate) fn reference() -> Value {
                 "use": "Sega Genesis style: basses, bells, brass. Ignores the instrument envelope.",
             },
             "modal": {
-                "params": {"model": "kalimba | guitar", "brightness": "0-100, 50 natural", "decay": "0-100, 50 natural, +25 doubles the ringing time", "strike": "0-100 finger noise", "body": "0-100 wooden body"},
-                "use": "Acoustic instruments that ring by themselves; velocity changes the timbre. Set let_ring for arpeggios and open strings. Uses only the envelope's release. Not available in chip profiles. Kalimba C4-C6, guitar E2-E5.",
+                "params": {"model": "kalimba | guitar | piano", "brightness": "0-100, 50 natural", "decay": "0-100, 50 natural, +25 doubles the ringing time", "strike": "0-100 finger or hammer noise", "body": "0-100 wooden body"},
+                "use": "Acoustic instruments that ring by themselves; velocity changes the timbre. Set let_ring for arpeggios and open strings. Uses only the envelope's release. Not available in chip profiles. Kalimba C4-C6, guitar E2-E5, piano A0-C8 (let_ring is the sustain pedal: use it within one harmony; brightness 20-30 gives a felt piano).",
             },
         },
         "envelope": "attack_ms, decay_ms, release_ms 0-10000; sustain_percent 0-100.",

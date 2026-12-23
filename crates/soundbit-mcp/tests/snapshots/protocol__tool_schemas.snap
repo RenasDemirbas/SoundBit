@@ -464,6 +464,11 @@ expression: summary
               "const": "guitar",
               "description": "Nylon-string classical guitar, E2-E5.",
               "type": "string"
+            },
+            {
+              "const": "piano",
+              "description": "Piano, A0-C8. `let_ring` is its sustain pedal.",
+              "type": "string"
             }
           ]
         },
@@ -1111,6 +1116,11 @@ expression: summary
             {
               "const": "guitar",
               "description": "Nylon-string classical guitar, E2-E5.",
+              "type": "string"
+            },
+            {
+              "const": "piano",
+              "description": "Piano, A0-C8. `let_ring` is its sustain pedal.",
               "type": "string"
             }
           ]

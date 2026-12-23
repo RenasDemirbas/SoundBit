@@ -70,14 +70,18 @@ pub(crate) fn note(
 
 /// Amplitude of the component at `hz`, through a Hann window over all `samples`.
 pub(crate) fn level(samples: &[f64], hz: f64, sample_rate: u32) -> f64 {
-    let step = TAU * hz / f64::from(sample_rate);
-    let window = TAU / samples.len() as f64;
+    // Turning vectors instead of calling `sin` for every sample keeps debug builds quick.
+    let (step_im, step_re) = (TAU * hz / f64::from(sample_rate)).sin_cos();
+    let (window_im, window_re) = (TAU / samples.len() as f64).sin_cos();
+    let (mut x, mut y) = (1.0, 0.0);
+    let (mut u, mut v) = (1.0, 0.0);
     let (mut re, mut im) = (0.0, 0.0);
-    for (index, sample) in samples.iter().enumerate() {
-        let weight = 0.5 - 0.5 * (window * index as f64).cos();
-        let angle = step * index as f64;
-        re += sample * weight * angle.cos();
-        im += sample * weight * angle.sin();
+    for sample in samples {
+        let weighted = sample * (0.5 - 0.5 * u);
+        re += weighted * x;
+        im += weighted * y;
+        (x, y) = (x * step_re - y * step_im, x * step_im + y * step_re);
+        (u, v) = (u * window_re - v * window_im, u * window_im + v * window_re);
     }
     4.0 * re.hypot(im) / samples.len() as f64
 }
@@ -86,7 +90,7 @@ pub(crate) fn level(samples: &[f64], hz: f64, sample_rate: u32) -> f64 {
 pub(crate) fn frequency(samples: &[f64], hz: f64, cents: f64, sample_rate: u32) -> f64 {
     let at = |offset: f64| hz * (offset / 1_200.0).exp2();
     let (mut low, mut high) = (-cents, cents);
-    let steps = 24;
+    let steps = 12;
     while high - low > 0.05 {
         let width = (high - low) / f64::from(steps);
         let best = (0..=steps)

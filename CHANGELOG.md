@@ -12,6 +12,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Modal voice for struck and plucked acoustic instruments, with the models kalimba and guitar and
   settings for brightness, decay, strike and body (ADR 0009). Presets "Kalimba" and "Nylon
   Guitar".
+- Piano model for the modal voice, with stretched tuning, two-stage decay and hammers that sound
+  brighter when they strike harder (ADR 0010). Presets "Grand Piano" and "Felt Piano".
 - `let_ring` for instruments: notes ignore their end and ring until they have died away, also
   across the end of a loop. Exports of such songs may last up to 20 seconds beyond the
   arrangement and fade out.

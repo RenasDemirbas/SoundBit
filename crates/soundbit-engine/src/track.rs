@@ -95,7 +95,7 @@ impl TrackPlayer {
             if let Some(patch) = patches.get(event.patch) {
                 let fade = fade_samples(sample_rate);
                 let clock = self.clock;
-                if patch.rings {
+                if patch.rings_at(event.pitch) {
                     self.damp(event.pitch, fade);
                 }
                 self.free_voice(fade)

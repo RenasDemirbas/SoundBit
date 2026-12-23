@@ -33,7 +33,7 @@ export interface FmOperator {
   release_rate: number;
 }
 
-export type ModalModel = 'kalimba' | 'guitar';
+export type ModalModel = 'kalimba' | 'guitar' | 'piano';
 
 /** An acoustic instrument; the numbers are in percent and 50 is natural. */
 export interface ModalSettings {

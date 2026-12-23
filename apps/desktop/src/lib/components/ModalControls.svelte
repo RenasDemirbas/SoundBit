@@ -10,6 +10,7 @@
   const MODELS: { value: ModalModel; label: string; title: string }[] = [
     { value: 'kalimba', label: 'Kalimba', title: 'Thumb piano: soft and nearly pure' },
     { value: 'guitar', label: 'Guitar', title: 'Classical guitar with nylon strings' },
+    { value: 'piano', label: 'Piano', title: 'Piano; "Let ring" is its sustain pedal' },
   ];
 
   const percent = (value: number): string => `${value}%`;
@@ -22,6 +23,6 @@
 <Slider label="Decay" min={0} max={100} value={voice.decay} format={percent}
   title="How long notes ring; 50 is natural" onchange={(decay) => set({ decay })} />
 <Slider label="Strike" min={0} max={100} value={voice.strike} format={percent}
-  title="Noise of the finger" onchange={(strike) => set({ strike })} />
+  title="Noise of the finger or hammer" onchange={(strike) => set({ strike })} />
 <Slider label="Body" min={0} max={100} value={voice.body} format={percent}
   title="Resonance of the wooden body" onchange={(body) => set({ body })} />

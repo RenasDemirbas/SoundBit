@@ -122,7 +122,11 @@ impl Voice {
         self.gain = patch.gain.scaled(event.velocity);
         self.send = patch.reverb_send * event.velocity;
         self.started_at = clock;
-        self.release_at = if patch.rings { u64::MAX } else { event.off };
+        self.release_at = if patch.rings_at(event.pitch) {
+            u64::MAX
+        } else {
+            event.off
+        };
         self.pitch_key = event.pitch;
         self.fade_step = 0.0;
         self.fade = 1.0;

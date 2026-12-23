@@ -14,6 +14,7 @@ decision, write a new ADR that supersedes the old one and update the old one's s
 | [0006](0006-sound-shaping-reverb-and-presets.md) | Sound shaping, reverb and data-driven presets | Accepted |
 | [0007](0007-gpl-license.md) | License: GPL-3.0-or-later | Accepted |
 | [0009](0009-modal-voices-and-let-ring.md) | Modal voices and notes that ring | Proposed |
+| [0010](0010-piano-model.md) | Piano model | Proposed |
 
 ## Template
 
