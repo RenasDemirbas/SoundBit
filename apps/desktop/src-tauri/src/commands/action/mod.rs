@@ -15,7 +15,7 @@ use soundbit_app::model::{
 };
 
 use instrument::InstrumentUpdate;
-use note::NoteToggle;
+use note::{NoteResize, NoteToggle};
 
 /// One edit from the UI. Mirrored by `Action` in `src/lib/ipc/types.ts`.
 #[derive(Debug, Deserialize)]
@@ -53,6 +53,7 @@ pub(crate) enum Action {
         semitones: i32,
     },
     ToggleNote(NoteToggle),
+    ResizeNote(NoteResize),
     AddTrack {
         name: String,
     },
@@ -139,6 +140,7 @@ impl Action {
                 PatternCommand::Transpose(pattern(id), semitones).into()
             }
             Self::ToggleNote(toggle) => toggle.into_command(song)?,
+            Self::ResizeNote(resize) => resize.into_command()?,
             Self::AddTrack { name } => TrackCommand::Add(TrackSettings::new(name)).into(),
             Self::UpdateTrack(update) => update.into_command()?,
             Self::RemoveTrack { id } => TrackCommand::Remove(TrackId::new(id)).into(),
