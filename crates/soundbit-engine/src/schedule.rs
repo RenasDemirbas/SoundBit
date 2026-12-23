@@ -1,6 +1,6 @@
 //! Songs compiled into sample-accurate playback plans.
 
-use soundbit_core::{InstrumentId, Song, Track};
+use soundbit_core::{InstrumentId, Song, Track, TrackId};
 use soundbit_dsp::ReverbParams;
 
 use crate::clock::StepClock;
@@ -12,7 +12,9 @@ use crate::patch::Patch;
 pub(crate) struct NoteEvent {
     /// Sample at which the note starts.
     pub(crate) on: u64,
-    /// Sample at which the note is released.
+    /// Sample at which the note ends, as if a key was let go.
+    pub(crate) key_off: u64,
+    /// Sample at which the note is released: `key_off`, or later if the pedal is down then.
     pub(crate) off: u64,
     /// Index into [`Schedule::patches`].
     pub(crate) patch: usize,
@@ -58,6 +60,7 @@ pub struct Schedule {
     patches: Vec<Patch>,
     tracks: Vec<TrackPlan>,
     end: u64,
+    last_off: u64,
     clock: StepClock,
     steps_per_bar: u64,
     loop_region: Option<(u64, u64)>,
@@ -87,11 +90,16 @@ impl Schedule {
             size: f32::from(room.size.get()) / 100.0,
             damping: f32::from(room.damping.get()) / 100.0,
         };
-        let tracks = song
+        let tracks: Vec<TrackPlan> = song
             .tracks()
-            .map(|(_, track)| plan_track(song, track, &clock, &instrument_ids))
+            .map(|(id, track)| plan_track(song, (id, track), &clock, &instrument_ids))
             .collect();
         let end = clock.sample_at(u64::from(song.length_bars()) * steps_per_bar);
+        let offs = tracks
+            .iter()
+            .flat_map(|plan| &plan.events)
+            .map(|event| event.off);
+        let last_off = offs.max().unwrap_or(0).max(end);
         let loop_region = song.loop_range().map(|range| {
             let bar = |bar: u16| clock.sample_at(u64::from(bar) * steps_per_bar);
             (bar(range.start()), bar(range.end()))
@@ -102,6 +110,7 @@ impl Schedule {
             patches,
             tracks,
             end,
+            last_off,
             clock,
             steps_per_bar,
             loop_region,
@@ -134,6 +143,12 @@ impl Schedule {
         self.end
     }
 
+    /// Sample at which the last note is released, at least [`Schedule::end_sample`]. The pedal can
+    /// hold notes beyond the last bar.
+    pub fn last_release(&self) -> u64 {
+        self.last_off
+    }
+
     /// The song's reverb room.
     pub(crate) fn reverb(&self) -> ReverbParams {
         self.reverb
@@ -160,7 +175,7 @@ impl Schedule {
 
 fn plan_track(
     song: &Song,
-    track: &Track,
+    (id, track): (TrackId, &Track),
     clock: &StepClock,
     instrument_ids: &[InstrumentId],
 ) -> TrackPlan {
@@ -171,30 +186,22 @@ fn plan_track(
             events: Vec::new(),
         };
     }
-
-    let steps_per_bar = u64::from(song.timing().steps_per_bar());
     let mut events = Vec::new();
-    for (bar, pattern_id) in track.clips() {
-        let Some(pattern) = song.pattern(pattern_id) else {
-            continue;
-        };
+    for placed in song.placed_notes(id) {
         let Some(patch) = instrument_ids
             .iter()
-            .position(|&id| id == pattern.instrument)
+            .position(|&instrument| instrument == placed.instrument)
         else {
             continue;
         };
-        let bar_start = u64::from(bar) * steps_per_bar;
-        for note in pattern.notes() {
-            let start = bar_start + u64::from(note.start);
-            events.push(NoteEvent {
-                on: clock.sample_at(start),
-                off: clock.sample_at(start + u64::from(note.length.get())),
-                patch,
-                pitch: note.pitch.get(),
-                velocity: f32::from(note.velocity.get()) / 127.0,
-            });
-        }
+        events.push(NoteEvent {
+            on: clock.sample_at(u64::from(placed.start)),
+            key_off: clock.sample_at(u64::from(placed.end)),
+            off: clock.sample_at(u64::from(placed.release)),
+            patch,
+            pitch: placed.note.pitch.get(),
+            velocity: f32::from(placed.note.velocity.get()) / 127.0,
+        });
     }
     // Clips come in bar order and notes in start order, but a stable sort keeps the invariant
     // explicit.

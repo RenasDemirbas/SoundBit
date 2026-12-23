@@ -45,6 +45,8 @@ pub(crate) struct Voice {
     send: f32,
     started_at: u64,
     release_at: u64,
+    /// From here on only the pedal keeps the note sounding; `u64::MAX` if it never does.
+    pedal_from: u64,
     released: bool,
     pitch_key: u8,
     /// Level lost per sample while the note makes room for another one; 0 if it does not.
@@ -66,6 +68,12 @@ impl Voice {
     /// Whether the note rings on regardless of its written end.
     pub(crate) fn rings(&self) -> bool {
         self.release_at == u64::MAX
+    }
+
+    /// Whether nothing but its own nature or the pedal keeps the note sounding at `now`. Such a
+    /// note makes room for others first.
+    pub(crate) fn is_let_go(&self, now: u64) -> bool {
+        self.rings() || self.pedal_from <= now
     }
 
     /// Whether the note is making room for another one.
@@ -108,6 +116,11 @@ impl Voice {
             u64::MAX
         } else {
             event.off
+        };
+        self.pedal_from = if event.off > event.key_off {
+            event.key_off
+        } else {
+            u64::MAX
         };
         self.pitch_key = event.pitch;
         self.fade_step = 0.0;

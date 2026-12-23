@@ -91,7 +91,7 @@ pub fn render(song: &Song, options: &RenderOptions) -> Result<Rendered, EngineEr
     } else {
         options.max_tail_seconds
     };
-    let limit = schedule.end_sample() + u64::from(tail_seconds) * u64::from(options.sample_rate);
+    let limit = schedule.last_release() + u64::from(tail_seconds) * u64::from(options.sample_rate);
     let mut engine = Engine::new(schedule);
     engine.enable_metering();
 

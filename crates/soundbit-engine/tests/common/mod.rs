@@ -11,10 +11,10 @@
 
 use soundbit_core::{
     Bpm, DutyCycle, EnvelopeTime, Filter, FilterCutoff, FilterEnvelopeDepth, FilterMode,
-    FilterResonance, FmMultiple, FmOperator, FmTotalLevel, FmVoice, Instrument, NoiseMode, Note,
-    Pattern, PitchEnvelope, PitchSweep, Reverb, ReverbSend, RoomSize, Song, Swing, TimeSettings,
-    TrackSettings, Unison, UnisonDetune, UnisonVoices, Vibrato, VibratoDepth, VibratoRate, Voice,
-    Wavetable,
+    FilterResonance, FmMultiple, FmOperator, FmTotalLevel, FmVoice, Instrument, ModalModel,
+    ModalVoice, NoiseMode, Note, Pattern, PedalSpan, PitchEnvelope, PitchSweep, Reverb, ReverbSend,
+    RoomSize, Song, Swing, TimeSettings, TrackSettings, Unison, UnisonDetune, UnisonVoices,
+    Vibrato, VibratoDepth, VibratoRate, Voice, Wavetable,
 };
 
 fn note(name: &str, start: u16, length: u16) -> Note {
@@ -182,6 +182,57 @@ pub(crate) fn shaped_song() -> Song {
     };
     bell.reverb_send = send(100);
     add_instrument_part(&mut song, bell, &[note("C6", 4, 2), note("G5", 12, 2)]);
+    song
+}
+
+/// Two bars of a piano that changes its pedal at every chord, once over the bar line, and of a
+/// pulse whose notes only the pedal holds.
+pub(crate) fn pedal_song() -> Song {
+    let mut song = Song::new("Pedal");
+    let mut piano = Instrument::new("Piano", Voice::Modal(ModalVoice::new(ModalModel::Piano)));
+    piano.envelope.release = ms(120);
+    piano.reverb_send = ReverbSend::new(30).expect("in range");
+    let pulse = Instrument::new(
+        "Pulse",
+        Voice::Pulse {
+            duty: DutyCycle::Quarter,
+        },
+    );
+    let chords = vec![
+        note("C3", 0, 6),
+        note("E4", 0, 2),
+        note("G4", 2, 2),
+        note("C5", 4, 1),
+        note("A2", 8, 8),
+        note("E4", 8, 1),
+        note("A4", 10, 1),
+        note("E4", 12, 1),
+    ];
+    let parts = [
+        (piano, chords, vec![(0, 8), (8, 12)]),
+        (
+            pulse,
+            vec![note("C5", 1, 1), note("G5", 3, 1)],
+            vec![(2, 7)],
+        ),
+    ];
+    for (instrument, notes, pedal) in parts {
+        let name = instrument.name.clone();
+        let instrument = song.add_instrument(instrument).expect("room");
+        let mut pattern = Pattern::new(name.clone(), instrument);
+        pattern.set_notes(notes).expect("valid notes");
+        let spans = pedal
+            .into_iter()
+            .map(|(start, length)| PedalSpan::new(start, length));
+        pattern
+            .set_pedal(spans.collect::<Result<_, _>>().expect("not empty"))
+            .expect("no overlap");
+        let pattern = song.add_pattern(pattern).expect("valid pattern");
+        let track = song.add_track(TrackSettings::new(name)).expect("room");
+        for bar in 0..2 {
+            song.place_clip(track, bar, pattern).expect("valid clip");
+        }
+    }
     song
 }
 
