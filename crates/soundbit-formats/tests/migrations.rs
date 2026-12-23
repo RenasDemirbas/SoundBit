@@ -6,11 +6,14 @@
     reason = "tests panic on unexpected errors by design"
 )]
 
-use soundbit_core::{Filter, Instrument, PitchEnvelope, Reverb, ReverbSend, Unison, Vibrato};
+use soundbit_core::{
+    Filter, Instrument, PedalSpan, PitchEnvelope, Reverb, ReverbSend, Unison, Vibrato,
+};
 use soundbit_formats::{FORMAT_VERSION, from_project_json, to_project_json};
 
 const V1: &str = include_str!("fixtures/v1-two-voices.sbproj");
 const V2: &str = include_str!("fixtures/v2-shaped-lead.sbproj");
+const V3: &str = include_str!("fixtures/v3-two-pianos.sbproj");
 
 fn has_no_sound_shaping(instrument: &Instrument) -> bool {
     instrument.pitch_envelope == PitchEnvelope::default()
@@ -47,4 +50,43 @@ fn version_2_keeps_its_shaping() {
     let text = to_project_json(&song).expect("serializes");
     assert!(text.contains(&format!("\"format_version\": {FORMAT_VERSION}")));
     assert_eq!(from_project_json(&text).expect("reloads"), song);
+}
+
+#[test]
+fn version_3_loads_without_a_pedal() {
+    let song = from_project_json(V3).expect("version 3 loads");
+    let ringing: Vec<_> = song.instruments().map(|(_, i)| i.let_ring).collect();
+    assert_eq!(ringing, [false, true]);
+    assert!(
+        song.patterns()
+            .all(|(_, pattern)| pattern.pedal().is_empty())
+    );
+    for (track, _) in song.tracks() {
+        assert!(song.placed_notes(track).iter().all(|n| n.release == n.end));
+    }
+    let text = to_project_json(&song).expect("serializes");
+    assert!(text.contains(&format!("\"format_version\": {FORMAT_VERSION}")));
+    assert_eq!(from_project_json(&text).expect("reloads"), song);
+}
+
+#[test]
+fn the_pedal_survives_a_round_trip() {
+    let mut song = from_project_json(V3).expect("version 3 loads");
+    let (id, pattern) = song.patterns().next().expect("has patterns");
+    let mut pattern = pattern.clone();
+    let spans = [(0, 8), (8, 24)].map(|(start, length)| PedalSpan::new(start, length));
+    let spans = spans.into_iter().collect::<Result<_, _>>().expect("valid");
+    pattern.set_pedal(spans).expect("no overlap");
+    song.replace_pattern(id, pattern).expect("valid");
+    let text = to_project_json(&song).expect("serializes");
+    assert_eq!(from_project_json(&text).expect("reloads"), song);
+    let overlapping = text
+        .replacen("\"length\": 24", "\"length\": 9", 1)
+        .replacen(
+            "\"start\": 8,\n            \"length\": 9",
+            "\"start\": 7,\n            \"length\": 9",
+            1,
+        );
+    assert_ne!(overlapping, text);
+    assert!(from_project_json(&overlapping).is_err());
 }
