@@ -124,6 +124,14 @@ impl Schedule {
         self.loop_region
     }
 
+    /// What playback repeats when looping: the loop region, or the whole song if it has none.
+    /// `None` if there is nothing to repeat.
+    pub(crate) fn repeated_region(&self) -> Option<(u64, u64)> {
+        self.loop_region
+            .or(Some((0, self.end)))
+            .filter(|&(start, end)| start < end)
+    }
+
     /// Sample rate the schedule was compiled for.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate

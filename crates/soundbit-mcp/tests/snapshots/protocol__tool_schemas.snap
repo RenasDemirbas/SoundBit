@@ -1,6 +1,5 @@
 ---
 source: crates/soundbit-mcp/tests/protocol.rs
-assertion_line: 349
 expression: summary
 ---
 [
@@ -197,10 +196,36 @@ expression: summary
   },
   {
     "annotations": null,
-    "description": "Renders the song to a 16-bit stereo WAV file in the workspace so the user can listen to it. Rendering is deterministic. Reports the peak and RMS level of the mix and of every track, so you can balance the mix without hearing it.",
+    "description": "Renders the song to a 16-bit stereo WAV file in the workspace so the user can listen to it. Rendering is deterministic. Reports the peak and RMS level of the mix and of every track, so you can balance the mix without hearing it. Can also export a seamless loop for games.",
     "input_schema": {
+      "$defs": {
+        "ExportMode": {
+          "description": "What part of the song to export.",
+          "oneOf": [
+            {
+              "const": "song",
+              "description": "The song once, with its release and reverb tail.",
+              "type": "string"
+            },
+            {
+              "const": "loop",
+              "description": "Only the loop region (or the whole song without one) as a seamless loop.",
+              "type": "string"
+            },
+            {
+              "const": "intro_and_loop",
+              "description": "Everything from the start of the song, ending with a seamless loop.",
+              "type": "string"
+            }
+          ]
+        }
+      },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "mode": {
+          "$ref": "#/$defs/ExportMode",
+          "description": "Defaults to \"song\". Use \"loop\" for game music and ambience that repeats; the file is\nexactly as long as the loop and carries loop points."
+        },
         "path": {
           "description": "Path relative to the workspace, e.g. `renders/theme.wav`.",
           "type": "string"

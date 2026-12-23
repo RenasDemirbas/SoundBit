@@ -4,19 +4,35 @@ use soundbit_core::Song;
 
 use crate::engine::{CHANNELS, Engine};
 use crate::error::EngineError;
+use crate::looping::{LoopPoints, render_loop};
 use crate::meter::TrackPower;
 use crate::schedule::Schedule;
 
 /// Frames rendered per engine call; matches a typical real-time buffer size.
 const BLOCK_FRAMES: usize = 512;
 
+/// Which part of the song [`render`] produces.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RenderMode {
+    /// The song once, followed by its release and reverb tails.
+    #[default]
+    Song,
+    /// Only the loop region (or the whole song without one), exactly as long as the loop. What
+    /// rings on after its end is heard at its beginning, so it repeats without a seam.
+    Loop,
+    /// Everything from the start of the song, ending with a seamless loop.
+    IntroAndLoop,
+}
+
 /// Settings for [`render`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RenderOptions {
     /// Output sample rate in hertz.
     pub sample_rate: u32,
-    /// Longest time notes may keep releasing after the arrangement ends.
+    /// Longest time notes may keep releasing after the arrangement ends. Loops have no tail.
     pub max_tail_seconds: u32,
+    /// What to render.
+    pub mode: RenderMode,
 }
 
 impl Default for RenderOptions {
@@ -24,6 +40,7 @@ impl Default for RenderOptions {
         Self {
             sample_rate: 48_000,
             max_tail_seconds: 5,
+            mode: RenderMode::Song,
         }
     }
 }
@@ -37,6 +54,8 @@ pub struct Rendered {
     pub samples: Vec<f32>,
     /// Level of each track's contribution, in track order.
     pub tracks: Vec<TrackPower>,
+    /// The part to repeat, when a loop was rendered.
+    pub loop_points: Option<LoopPoints>,
 }
 
 impl Rendered {
@@ -68,7 +87,8 @@ impl Rendered {
     }
 }
 
-/// Renders `song` from start to finish, including release and reverb tails.
+/// Renders `song`: once from start to finish including release and reverb tails, or as a
+/// seamless loop (see [`RenderMode`]).
 ///
 /// The output is bit-exact for the same song and options on every platform.
 ///
@@ -77,23 +97,41 @@ impl Rendered {
 /// Returns [`EngineError::InvalidSampleRate`] for unsupported sample rates.
 pub fn render(song: &Song, options: &RenderOptions) -> Result<Rendered, EngineError> {
     let schedule = Schedule::compile(song, options.sample_rate)?;
-    let limit = schedule.end_sample()
-        + u64::from(options.max_tail_seconds) * u64::from(options.sample_rate);
     let mut engine = Engine::new(schedule);
     engine.enable_metering();
-
-    let mut samples = Vec::new();
-    let mut block = [0.0; BLOCK_FRAMES * CHANNELS as usize];
-    while !engine.is_finished() && engine.position() < limit {
-        let remaining = usize::try_from(limit - engine.position()).unwrap_or(usize::MAX);
-        let frames = remaining.min(BLOCK_FRAMES);
-        let out = &mut block[..frames * usize::from(CHANNELS)];
-        engine.process(out);
-        samples.extend_from_slice(out);
-    }
+    let (samples, loop_points) = match options.mode {
+        RenderMode::Song => (render_once(&mut engine, options), None),
+        RenderMode::Loop => render_loop(&mut engine, false),
+        RenderMode::IntroAndLoop => render_loop(&mut engine, true),
+    };
     Ok(Rendered {
         sample_rate: options.sample_rate,
         samples,
         tracks: engine.track_power(),
+        loop_points,
     })
+}
+
+fn render_once(engine: &mut Engine, options: &RenderOptions) -> Vec<f32> {
+    let limit = engine.schedule().end_sample()
+        + u64::from(options.max_tail_seconds) * u64::from(options.sample_rate);
+    let mut samples = Vec::new();
+    while !engine.is_finished() && engine.position() < limit {
+        let frames = (limit - engine.position()).min(BLOCK_FRAMES as u64);
+        process_into(engine, frames, &mut samples);
+    }
+    samples
+}
+
+/// Appends the next `frames` frames of `engine` to `samples`.
+pub(crate) fn process_into(engine: &mut Engine, frames: u64, samples: &mut Vec<f32>) {
+    let mut block = [0.0; BLOCK_FRAMES * CHANNELS as usize];
+    let mut left = frames;
+    while left > 0 {
+        let count = usize::try_from(left).map_or(BLOCK_FRAMES, |left| left.min(BLOCK_FRAMES));
+        let out = &mut block[..count * usize::from(CHANNELS)];
+        engine.process(out);
+        samples.extend_from_slice(out);
+        left -= count as u64;
+    }
 }

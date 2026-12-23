@@ -12,6 +12,11 @@
   const ROOTS = Array.from({ length: 12 }, (_, index) => index);
 
   const update = (change: Change): void => void editor.act({ kind: 'update_song', ...change });
+  /** Bars are counted from 1 on screen; the loop ends after its last bar. */
+  const loopFirst = $derived((song.loop_range?.start ?? 0) + 1);
+  const loopLast = $derived(song.loop_range?.end ?? Math.max(editor.state?.length_bars ?? 1, 1));
+  const setLoop = (first: number, last: number): void =>
+    update({ loop_start: first - 1, loop_end: Math.max(first, last) });
   const number = (event: Field): number => Number(event.currentTarget.value);
 </script>
 
@@ -54,6 +59,21 @@
   <label class="swing">Swing <span>{song.timing.swing}%</span>
     <input type="range" min="0" max="100" value={song.timing.swing} onchange={(e: Field) => update({ swing: number(e) })} />
   </label>
+
+  <h3>Loop region</h3>
+  <div class="pair">
+    <label>First bar
+      <input type="number" min="1" value={loopFirst} onchange={(e: Field) => setLoop(number(e), loopLast)} />
+    </label>
+    <label>Last bar
+      <input type="number" min="1" value={loopLast} onchange={(e: Field) => setLoop(Math.min(loopFirst, number(e)), number(e))} />
+    </label>
+  </div>
+  {#if song.loop_range}
+    <button onclick={() => update({ clear_loop: true })}>Loop the whole song</button>
+  {:else}
+    <p class="hint">Playback and loop export repeat the whole song until you set a region.</p>
+  {/if}
 
   <h3>Reverb</h3>
   <div class="pair">

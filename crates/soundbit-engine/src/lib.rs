@@ -15,6 +15,7 @@
 mod clock;
 mod engine;
 mod error;
+mod looping;
 mod meter;
 mod patch;
 pub mod realtime;
@@ -27,6 +28,7 @@ mod voice;
 
 pub use engine::{CHANNELS, Engine};
 pub use error::{EngineError, MAX_SAMPLE_RATE, MIN_SAMPLE_RATE};
+pub use looping::LoopPoints;
 pub use meter::TrackPower;
-pub use render::{RenderOptions, Rendered, render};
+pub use render::{RenderMode, RenderOptions, Rendered, render};
 pub use schedule::{PositionMap, Schedule};

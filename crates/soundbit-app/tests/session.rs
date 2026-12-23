@@ -9,7 +9,7 @@ use std::error::Error;
 use std::fs;
 
 use soundbit_app::model::{Instrument, Note, Pattern, Song, TrackSettings, Voice};
-use soundbit_app::{AppError, RenderOptions, Session};
+use soundbit_app::{AppError, RenderMode, RenderOptions, Session};
 
 /// The error and all its causes, joined like `anyhow`'s `{:#}`.
 fn chain(error: &dyn Error) -> String {
@@ -65,6 +65,26 @@ fn export_writes_a_wav_file() {
     // One bar at 120 bpm is two seconds, plus a short release.
     assert!(report.duration_seconds > 2.0 && report.duration_seconds < 2.5);
     assert!(report.peak > 0.0);
+}
+
+#[test]
+fn loop_export_is_exact_and_marks_the_loop() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("loop.wav");
+    let options = RenderOptions {
+        mode: RenderMode::Loop,
+        ..RenderOptions::default()
+    };
+    let report = Session::new(one_note_song())
+        .export_wav(&path, &options)
+        .expect("exports");
+    let bytes = fs::read(&path).expect("file exists");
+
+    // One bar at 120 bpm: exactly 96000 stereo frames of 4 bytes, then the loop chunk.
+    let audio_end = 44 + 96_000 * 4;
+    assert_eq!(bytes.len(), audio_end + 68);
+    assert_eq!(&bytes[audio_end..audio_end + 4], b"smpl");
+    assert_eq!(report.loop_points.map(|points| points.end), Some(96_000));
 }
 
 #[test]

@@ -145,10 +145,7 @@ impl Engine {
         if !self.looping {
             return None;
         }
-        self.schedule
-            .loop_region()
-            .or(Some((0, self.schedule.end_sample())))
-            .filter(|&(start, end)| start < end)
+        self.schedule.repeated_region()
     }
 
     // RT-SAFE
