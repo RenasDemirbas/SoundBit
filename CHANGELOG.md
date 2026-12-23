@@ -7,6 +7,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Tempo changes within a song (ADR 0014): points at which the tempo jumps or glides to a new value.
+  Swing, loops, seeking, the play head and the length in seconds follow it exactly.
+- Tempo track above the arrangement: click to add a point, drag to move it.
+- MCP tool `song_set_tempo`; `soundbit info` lists the tempo points.
+
+### Changed
+
+- Project files are written as `format_version` 3. Version 1 and 2 files still load and sound the
+  same.
+
 ## [0.1.0] - 2026-10-26
 
 First public release.
