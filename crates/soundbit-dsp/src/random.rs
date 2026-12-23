@@ -54,7 +54,8 @@ mod tests {
                 "seed {seed}: power {power}"
             );
             let mut again = WhiteNoise::new(seed);
-            assert!(values.iter().all(|&value| value == again.next_sample()));
+            let repeated: std::vec::Vec<f64> = (0..100_000).map(|_| again.next_sample()).collect();
+            assert!(values == repeated, "seed {seed}");
         }
     }
 
