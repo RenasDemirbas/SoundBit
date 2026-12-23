@@ -18,9 +18,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   across the end of a loop. Exports of such songs may last up to 20 seconds beyond the
   arrangement and fade out.
 
+- Sustain pedal in patterns (ADR 0013): notes that end while it is down ring on until it is lifted,
+  also over bar lines. Where one span follows another, only the old notes stop. Instruments with
+  `let_ring` ignore it.
+- Pattern editor: a pedal row below the notes. MCP tool `pattern_set_pedal`, which renews the pedal
+  once per bar unless told otherwise.
+
 ### Changed
 
-- Project format version 3. Version 2 files load unchanged and sound the same.
+- Project format version 4. Version 2 and 3 files load unchanged and sound the same.
 - Notes that are cut because a track plays more than eight at once are now chosen by their real
   age after a loop has jumped back.
 
