@@ -5,10 +5,11 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use serde_json::Value;
 use soundbit_app::model::Song;
-use soundbit_app::{RenderMode, RenderOptions, Session};
+use soundbit_app::{RenderMode, RenderOptions, Session, split};
 use tauri::State;
 
 use super::{CommandResult, describe, snapshot};
+use crate::dto::LevelsDto;
 use crate::state::AppState;
 
 #[tauri::command]
@@ -58,23 +59,61 @@ impl From<ExportMode> for RenderMode {
     }
 }
 
-#[tauri::command]
+/// Exports the mix, and with `stems` every track as a file of its own. Replaces existing files:
+/// the save dialog asks about the mix, and the front end about [`existing_stems`].
+#[tauri::command(async)]
 pub(crate) fn export_wav(
     state: State<'_, AppState>,
     path: PathBuf,
     mode: ExportMode,
+    stems: bool,
 ) -> CommandResult<String> {
-    let session = state.session();
+    // A copy, so that editing and playback go on during the export.
+    let session = state.session().clone();
     let options = RenderOptions {
         mode: mode.into(),
         ..RenderOptions::default()
     };
-    let report = session
-        .export_wav(&path, &options)
-        .map_err(|error| describe(&error))?;
+    let report = if stems {
+        session.export_stems(&path, &options, true)
+    } else {
+        session.export_wav(&path, &options)
+    };
+    let report = report.map_err(|error| describe(&error))?;
+    let tracks = match report.stems.len() {
+        0 => String::new(),
+        1 => " and 1 track".to_owned(),
+        count => format!(" and {count} tracks"),
+    };
     Ok(format!(
-        "Exported {} ({:.1} s)",
+        "Exported {}{tracks} ({:.1} s)",
         path.display(),
         report.duration_seconds
     ))
+}
+
+/// Names of files that exporting single tracks to `path` would replace.
+#[tauri::command]
+pub(crate) fn existing_stems(state: State<'_, AppState>, path: PathBuf) -> Vec<String> {
+    let stems = state.session().stem_paths(path);
+    stems
+        .iter()
+        .filter(|path| path.exists())
+        .filter_map(|path| path.file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Measures the mix and every track in sections of `section_bars` bars.
+#[tauri::command(async)]
+pub(crate) fn measure_levels(
+    state: State<'_, AppState>,
+    section_bars: u16,
+) -> CommandResult<LevelsDto> {
+    let session = state.session().clone();
+    let sections = split(session.song().length_bars(), section_bars);
+    let measured = session
+        .measure(&sections)
+        .map_err(|error| describe(&error))?;
+    Ok(LevelsDto::new(session.song(), &measured))
 }

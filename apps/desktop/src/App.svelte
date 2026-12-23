@@ -3,6 +3,7 @@
 
   import ArrangementView from './lib/components/ArrangementView.svelte';
   import InstrumentPanel from './lib/components/InstrumentPanel.svelte';
+  import LevelsDialog from './lib/components/LevelsDialog.svelte';
   import PatternEditor from './lib/components/PatternEditor.svelte';
   import PatternPanel from './lib/components/PatternPanel.svelte';
   import StatusBar from './lib/components/StatusBar.svelte';
@@ -77,6 +78,7 @@
   {/if}
   <StatusBar />
 </div>
+{#if editor.showLevels}<LevelsDialog />{/if}
 
 <style>
   .app {

@@ -6,6 +6,7 @@
 mod files;
 mod history;
 mod instrument;
+mod measure;
 mod pattern;
 mod preset;
 mod reference;
@@ -36,6 +37,7 @@ pub(crate) fn router() -> ToolRouter<SoundBitServer> {
         + SoundBitServer::track_tools()
         + SoundBitServer::history_tools()
         + SoundBitServer::file_tools()
+        + SoundBitServer::measure_tools()
 }
 
 /// A successful result carrying pretty-printed JSON.

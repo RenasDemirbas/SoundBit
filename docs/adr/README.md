@@ -21,6 +21,7 @@ decision, write a new ADR that supersedes the old one and update the old one's s
 | [0013](0013-sustain-pedal.md) | A sustain pedal in patterns | Proposed |
 | [0014](0014-tempo-changes.md) | Tempo changes within a song | Proposed |
 | [0015](0015-volume-curves.md) | Volume curves per track | Proposed |
+| [0016](0016-stems-and-loudness.md) | Stems and loudness per section | Proposed |
 
 ## Template
 

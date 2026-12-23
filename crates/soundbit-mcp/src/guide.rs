@@ -39,8 +39,8 @@ notes at once (1 per track). Changes that break the profile are rejected with an
 
 Workflow: reference_get (once) -> song_get or song_new -> preset_list + instrument_add_preset \
 (or instrument_add) -> pattern_create -> track_add -> arrangement_place_many for the whole \
-arrangement -> song_get to review -> export_wav to render audio and check the per-track levels \
--> song_save. Paths are relative to the workspace. Errors explain what to fix; read them and \
+arrangement -> song_get to review -> mix_measure to balance the tracks -> export_wav to render \
+audio -> song_save. Paths are relative to the workspace. Errors explain what to fix; read them and \
 retry.";
 
 /// Reference data about voices, profiles, scales and limits.
@@ -54,6 +54,7 @@ pub(crate) fn reference() -> Value {
         },
         "tempo": "song_update bpm sets the tempo up to the first tempo point. song_set_tempo replaces all points. change 'jump': the new tempo starts at the point; 'glide': the tempo moves evenly from the previous point (or the song start) and arrives at the point. Slowing down over the last 2 of 32 bars: [{bar: 30, bpm: 90}, {bar: 32, bpm: 60, change: glide}]. For a seamless loop, return to the tempo of the loop start at its end.",
         "volume_curve": "Points of bar, step and percent (0-100) of the track volume, straight lines in between, constant before the first and after the last point. Scales dry sound and reverb send. Swell over two bars: [{bar: 8, percent: 40}, {bar: 10, percent: 100}]. Raise the track volume if a curve makes it too quiet overall. At a loop seam the level returns to that of the loop start within 10 ms.",
+        "mixing": "mix_measure reports LUFS, peak and the share of time in which each track sounds, for the song and per section. Balance tracks by lufs, not by the rms of export_wav: rms averages over the whole song, so a track that plays rarely looks quieter than it is. export_wav with stems writes each track as its own file.",
         "voices": {
             "pulse": {"params": {"duty": ["eighth", "quarter", "half", "three_quarters"]}, "use": "NES/Game Boy leads and harmonies; quarter is the classic lead."},
             "triangle": {"params": {}, "use": "NES-style stepped triangle; basslines."},

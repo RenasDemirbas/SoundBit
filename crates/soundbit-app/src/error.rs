@@ -62,6 +62,14 @@ fn join(violations: &[ProfileViolation]) -> String {
         .join("; ")
 }
 
+fn list(paths: &[PathBuf]) -> String {
+    let paths: Vec<_> = paths
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect();
+    paths.join(", ")
+}
+
 /// A use case failed.
 ///
 /// Messages name the file involved; the cause is available through
@@ -86,6 +94,31 @@ pub enum AppError {
         path: PathBuf,
         /// The underlying error.
         source: io::Error,
+    },
+
+    /// An export would replace files that exist already.
+    #[error(
+        "nothing was exported because these files exist already: {}. Choose another name or \
+         allow overwriting them",
+        list(paths)
+    )]
+    FilesExist {
+        /// The files.
+        paths: Vec<PathBuf>,
+    },
+
+    /// A section to measure is empty or not in the song.
+    #[error(
+        "bars {start} to {end} cannot be measured: the start must be before the end and the \
+         song has {bars} bars"
+    )]
+    InvalidSection {
+        /// First bar.
+        start: u16,
+        /// Bar after the last one.
+        end: u16,
+        /// Length of the song.
+        bars: u16,
     },
 
     /// A file has the wrong format or content.

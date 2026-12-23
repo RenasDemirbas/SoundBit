@@ -4,7 +4,7 @@ use soundbit_core::Song;
 
 use crate::engine::{CHANNELS, Engine};
 use crate::error::EngineError;
-use crate::looping::{LoopPoints, render_loop};
+use crate::looping::{LoopPoints, LoopTake, render_loop, repeat_take};
 use crate::meter::TrackPower;
 use crate::schedule::Schedule;
 
@@ -23,6 +23,7 @@ pub enum RenderMode {
     /// Everything from the start of the song, ending with a seamless loop.
     IntroAndLoop,
 }
+
 /// Longest tail of a song with ringing notes. Low strings need far longer to die away than a
 /// release; what is left after this time is faded out.
 const RINGING_TAIL_SECONDS: u32 = 20;
@@ -64,6 +65,10 @@ pub struct Rendered {
     pub tracks: Vec<TrackPower>,
     /// The part to repeat, when a loop was rendered.
     pub loop_points: Option<LoopPoints>,
+    /// How the loop was found, for [`render_stem`].
+    take: Option<LoopTake>,
+    /// Whether the end was faded out because notes still rang.
+    faded: bool,
 }
 
 impl Rendered {
@@ -107,17 +112,58 @@ pub fn render(song: &Song, options: &RenderOptions) -> Result<Rendered, EngineEr
     let schedule = Schedule::compile(song, options.sample_rate)?;
     let mut engine = Engine::new(schedule);
     engine.enable_metering();
-    let (samples, loop_points) = match options.mode {
-        RenderMode::Song => (render_once(&mut engine, options), None),
+    let mut faded = false;
+    let (mut samples, looped) = match options.mode {
+        RenderMode::Song => {
+            let samples = render_once(&mut engine, options);
+            faded = engine.schedule().rings() && !engine.is_finished();
+            (samples, None)
+        }
         RenderMode::Loop => render_loop(&mut engine, false),
         RenderMode::IntroAndLoop => render_loop(&mut engine, true),
     };
+    if faded {
+        fade_out(&mut samples, options.sample_rate);
+    }
     Ok(Rendered {
         sample_rate: options.sample_rate,
         samples,
         tracks: engine.track_power(),
-        loop_points,
+        loop_points: looped.map(|(points, _)| points),
+        take: looped.map(|(_, take)| take),
+        faded,
     })
+}
+
+/// Renders one track alone, exactly as long as `mix`, which [`render`] made from the same song
+/// and options. It has its own share of the reverb and does not pass the master soft clipper,
+/// so all stems added together are the mix as it was before that. Values can exceed `[-1, 1]`.
+///
+/// `track` counts from 0 in arrangement order.
+///
+/// # Errors
+///
+/// Returns [`EngineError::InvalidSampleRate`] for unsupported sample rates.
+pub fn render_stem(
+    song: &Song,
+    options: &RenderOptions,
+    mix: &Rendered,
+    track: usize,
+) -> Result<Vec<f32>, EngineError> {
+    let mut schedule = Schedule::compile(song, options.sample_rate)?;
+    schedule.keep_only(track);
+    let mut engine = Engine::new(schedule);
+    engine.bypass_clipper();
+    if let Some(take) = mix.take {
+        let intro = options.mode == RenderMode::IntroAndLoop;
+        return Ok(repeat_take(&mut engine, intro, take));
+    }
+    let mut samples = Vec::with_capacity(mix.samples.len());
+    process_into(&mut engine, mix.frames() as u64, &mut samples);
+    if mix.faded {
+        fade_out(&mut samples, options.sample_rate);
+    }
+    Ok(samples)
 }
 
 fn render_once(engine: &mut Engine, options: &RenderOptions) -> Vec<f32> {
@@ -133,9 +179,6 @@ fn render_once(engine: &mut Engine, options: &RenderOptions) -> Vec<f32> {
     while !engine.is_finished() && engine.position() < limit {
         let frames = (limit - engine.position()).min(BLOCK_FRAMES as u64);
         process_into(engine, frames, &mut samples);
-    }
-    if rings && !engine.is_finished() {
-        fade_out(&mut samples, options.sample_rate);
     }
     samples
 }

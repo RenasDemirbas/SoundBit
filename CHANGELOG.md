@@ -51,12 +51,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   between. They also shape notes that already sound, dry and in the reverb.
 - Curve button in the track header: click in the track to add a point, drag to move it.
 - MCP tool `track_set_volume_curve`.
+- Stem export (ADR 0016): every track that is not muted as a WAV file of its own, with its share of
+  the reverb and exactly as long as the mix. In the File menu, as `soundbit render --stems`, and as
+  `stems` of the MCP tool `export_wav`. Existing files are only replaced when allowed.
+- Loudness in LUFS (ITU-R BS.1770), peak and share of sounding time per section, for the mix and
+  every track: MCP tool `mix_measure`, `soundbit measure`, and "Measure levels" in the File menu.
 
 ### Changed
 
 - Project format version 4. Version 1, 2 and 3 files load unchanged and sound the same.
-- MCP schema (additive): `export_wav` accepts `mode` and reports `loop_frames`; instruments accept
-  the new voices, `let_ring`, `humanize` and two more vibrato settings.
+- MCP schema (additive): `export_wav` accepts `mode`, `stems` and `overwrite`, and reports
+  `loop_frames` and `stems`; instruments accept the new voices, `let_ring`, `humanize` and two more
+  vibrato settings.
 - Notes that are cut because a track plays more than eight at once are now chosen by their real
   age after a loop has jumped back.
 - Changing the time settings fails only if a note would no longer start in its bar.
