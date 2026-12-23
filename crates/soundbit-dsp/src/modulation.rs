@@ -169,7 +169,7 @@ mod tests {
                 })
                 .fold(0.0, f64::max)
         };
-        assert_eq!(depth(&mut pitch, 4_800), 0.0, "delay");
+        assert!(depth(&mut pitch, 4_800) <= 0.0, "delay");
         let early = depth(&mut pitch, 9_600);
         assert!(early > 0.0 && early < 0.1, "{early}");
         depth(&mut pitch, 48_000);
