@@ -40,6 +40,17 @@ export interface FluteSettings {
   puff: number;
 }
 
+export type ModalModel = 'kalimba' | 'guitar' | 'piano';
+
+/** An acoustic instrument; the numbers are in percent and 50 is natural. */
+export interface ModalSettings {
+  model: ModalModel;
+  brightness: number;
+  decay: number;
+  strike: number;
+  body: number;
+}
+
 export type Voice =
   | { type: 'pulse'; duty: DutyCycle }
   | { type: 'triangle' }
@@ -48,7 +59,8 @@ export type Voice =
   | { type: 'noise'; mode: NoiseMode }
   | { type: 'wavetable'; samples: number[] }
   | { type: 'fm'; algorithm: number; feedback: number; operators: FmOperator[] }
-  | ({ type: 'flute' } & FluteSettings);
+  | ({ type: 'flute' } & FluteSettings)
+  | ({ type: 'modal' } & ModalSettings);
 
 export type VoiceKind = Voice['type'];
 
@@ -102,6 +114,7 @@ export interface Instrument {
   volume: number;
   pan: number;
   reverb_send: number;
+  let_ring: boolean;
 }
 
 export interface Note {
@@ -230,4 +243,5 @@ export interface InstrumentChanges {
   volume?: number;
   pan?: number;
   reverb_send?: number;
+  let_ring?: boolean;
 }

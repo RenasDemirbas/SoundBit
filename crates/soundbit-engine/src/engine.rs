@@ -95,11 +95,28 @@ impl Engine {
     }
 
     // RT-SAFE
-    /// Jumps to `position`. Sounding notes are released and ring out.
+    /// Jumps to `position`. Sounding notes are released and ring out; ringing ones are damped.
     pub fn seek(&mut self, position: u64) {
+        for player in &mut self.players {
+            player.release_all(position);
+        }
+        self.jump(position);
+    }
+
+    // RT-SAFE
+    /// Goes back to `start` at the end of a loop. Held notes are released, ringing ones carry
+    /// on, as they would if the music were written out.
+    fn repeat_from(&mut self, start: u64) {
+        for player in &mut self.players {
+            player.release_held(start);
+        }
+        self.jump(start);
+    }
+
+    // RT-SAFE
+    fn jump(&mut self, position: u64) {
         self.position = position;
         for (player, plan) in self.players.iter_mut().zip(self.schedule.tracks()) {
-            player.release_all(position);
             player.seek(position, plan);
         }
     }
@@ -130,7 +147,7 @@ impl Engine {
             if let Some((start, end)) = self.loop_bounds()
                 && self.position >= end
             {
-                self.seek(start);
+                self.repeat_from(start);
             }
             let (left, right) = self.mix_frame();
             frame[0] = soft_clip(left * MASTER_GAIN);

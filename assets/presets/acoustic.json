@@ -1,0 +1,62 @@
+{
+  "format": "soundbit-presets",
+  "format_version": 1,
+  "source": "SoundBit contributors: original sound design, GPL-3.0-or-later",
+  "presets": [
+    {
+      "id": "kalimba",
+      "category": "plucked",
+      "description": "Kalimba (thumb piano): warm, nearly pure tones with a soft wooden attack that ring out. Melodies and slow arpeggios, C4 to C6.",
+      "instrument": {
+        "name": "Kalimba",
+        "voice": { "type": "modal", "model": "kalimba" },
+        "envelope": { "attack": 0, "decay": 0, "sustain": 100, "release": 120 },
+        "volume": 100,
+        "pan": 0,
+        "reverb_send": 30,
+        "let_ring": true
+      }
+    },
+    {
+      "id": "nylon_guitar",
+      "category": "plucked",
+      "description": "Classical guitar with nylon strings, plucked with the fingertip. Picked chords and bass lines, E2 to E5.",
+      "instrument": {
+        "name": "Nylon Guitar",
+        "voice": { "type": "modal", "model": "guitar" },
+        "envelope": { "attack": 0, "decay": 0, "sustain": 100, "release": 150 },
+        "volume": 100,
+        "pan": 0,
+        "reverb_send": 25,
+        "let_ring": true
+      }
+    },
+    {
+      "id": "grand_piano",
+      "category": "keys",
+      "description": "Concert grand: clear and full, brighter when struck harder. Set let_ring for the sustain pedal. A0 to C8.",
+      "instrument": {
+        "name": "Grand Piano",
+        "voice": { "type": "modal", "model": "piano", "brightness": 64 },
+        "envelope": { "attack": 0, "decay": 0, "sustain": 100, "release": 180 },
+        "volume": 70,
+        "pan": 0,
+        "reverb_send": 25
+      }
+    },
+    {
+      "id": "felt_piano",
+      "category": "keys",
+      "description": "Upright with a strip of felt over the strings: soft, dark and close, with audible hammers. Rings like with the pedal down. C2 to C6.",
+      "instrument": {
+        "name": "Felt Piano",
+        "voice": { "type": "modal", "model": "piano", "brightness": 20, "decay": 42, "strike": 80, "body": 75 },
+        "envelope": { "attack": 0, "decay": 0, "sustain": 100, "release": 250 },
+        "volume": 72,
+        "pan": 0,
+        "reverb_send": 30,
+        "let_ring": true
+      }
+    }
+  ]
+}

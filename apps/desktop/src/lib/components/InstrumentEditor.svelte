@@ -8,6 +8,7 @@
   import EnvelopeControls from './EnvelopeControls.svelte';
   import FilterControls from './FilterControls.svelte';
   import FluteControls from './FluteControls.svelte';
+  import ModalControls from './ModalControls.svelte';
   import ModulationControls from './ModulationControls.svelte';
 
   let { instrument }: { instrument: Instrument } = $props();
@@ -24,6 +25,9 @@
     { value: 'long', label: 'Hiss', title: 'Long sequence: snares, hi-hats' },
     { value: 'short', label: 'Metal', title: 'Short sequence: metallic, tonal' },
   ];
+
+  /** Voices with envelopes of their own use only part of the instrument's. */
+  const ENVELOPE_USE: Partial<Record<VoiceKind, string>> = { fm: ' (filter only)', modal: ' (release only)' };
 
   const act = (changes: InstrumentChanges): void =>
     void editor.act({ kind: 'update_instrument', id: instrument.id, ...changes });
@@ -69,6 +73,8 @@
     </div>
   {:else if instrument.voice.type === 'flute'}
     <FluteControls voice={instrument.voice} onchange={(voice) => act({ voice })} />
+  {:else if instrument.voice.type === 'modal'}
+    <ModalControls voice={instrument.voice} onchange={(voice) => act({ voice })} />
   {/if}
 
   <Slider label="Volume" min={0} max={100} value={instrument.volume} onchange={(volume) => act({ volume })} />
@@ -76,8 +82,13 @@
   <Slider label="Reverb" min={0} max={100} value={instrument.reverb_send} format={(v) => `${v}%`}
     title="Share of the sound sent into the song's reverb room" onchange={(reverb_send) => act({ reverb_send })} />
 
+  <label class="field" title="Notes ring until they have died away. Needs a modal voice or an envelope without sustain.">Let ring
+    <input type="checkbox" checked={instrument.let_ring}
+      onchange={(event) => act({ let_ring: event.currentTarget.checked })} />
+  </label>
+
   <details>
-    <summary>Envelope{instrument.voice.type === 'fm' ? ' (filter only)' : ''}</summary>
+    <summary>Envelope{ENVELOPE_USE[instrument.voice.type] ?? ''}</summary>
     <EnvelopeControls envelope={instrument.envelope} onchange={(envelope) => act({ envelope })} />
   </details>
   <details>

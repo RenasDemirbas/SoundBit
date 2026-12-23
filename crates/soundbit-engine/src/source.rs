@@ -72,6 +72,8 @@ impl Source {
                 f64::from(note.velocity),
                 note.seed,
             )),
+            // Played by `ModalOsc`, which the voice holds only once.
+            SourcePatch::Modal(_) => Self::Silent,
         };
         if note.phase != 0.0 {
             self.set_phase(note.phase);

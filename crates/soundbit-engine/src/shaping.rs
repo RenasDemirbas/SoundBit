@@ -28,10 +28,10 @@ pub(crate) struct UnisonPatch {
 }
 
 impl UnisonPatch {
-    /// Layers spread evenly from `-detune` to `+detune` cents. Noise has no pitch to detune,
-    /// so it always plays a single layer.
+    /// Layers spread evenly from `-detune` to `+detune` cents. Noise has no pitch to detune and
+    /// a modal voice already consists of many partials, so both always play a single layer.
     pub(crate) fn compile(unison: Unison, voice: &Voice) -> Self {
-        let layers = if matches!(voice, Voice::Noise { .. }) {
+        let layers = if matches!(voice, Voice::Noise { .. } | Voice::Modal(_)) {
             1
         } else {
             usize::from(unison.voices.get()).clamp(1, MAX_UNISON)

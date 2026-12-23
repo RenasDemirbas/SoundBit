@@ -9,7 +9,7 @@ use soundbit_formats::{Preset, parse_presets};
 use crate::AppError;
 
 /// The preset files, by name.
-const FILES: [(&str, &str); 4] = [
+const FILES: [(&str, &str); 5] = [
     (
         "orchestral.json",
         include_str!("../../../assets/presets/orchestral.json"),
@@ -21,6 +21,10 @@ const FILES: [(&str, &str); 4] = [
     (
         "chip.json",
         include_str!("../../../assets/presets/chip.json"),
+    ),
+    (
+        "acoustic.json",
+        include_str!("../../../assets/presets/acoustic.json"),
     ),
     ("fm.json", include_str!("../../../assets/presets/fm.json")),
 ];

@@ -25,6 +25,7 @@ pub(crate) struct InstrumentUpdate {
     volume: Option<u8>,
     pan: Option<i8>,
     reverb_send: Option<u8>,
+    let_ring: Option<bool>,
 }
 
 impl InstrumentUpdate {
@@ -40,6 +41,7 @@ impl InstrumentUpdate {
             volume: ranged(self.volume)?,
             pan: ranged(self.pan)?,
             reverb_send: ranged(self.reverb_send)?,
+            let_ring: self.let_ring,
         };
         Ok(InstrumentCommand::Update(InstrumentId::new(self.id), changes).into())
     }

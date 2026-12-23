@@ -152,6 +152,11 @@ impl Schedule {
         self.uses_reverb
     }
 
+    /// Whether any instrument lets notes ring until they have died away.
+    pub(crate) fn rings(&self) -> bool {
+        self.patches.iter().any(Patch::rings)
+    }
+
     pub(crate) fn patches(&self) -> &[Patch] {
         &self.patches
     }

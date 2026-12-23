@@ -4,6 +4,7 @@ mod envelope;
 mod filter;
 mod flute;
 mod fm;
+mod modal;
 mod modulation;
 mod unison;
 mod voice;
@@ -18,6 +19,7 @@ pub use fm::{
     FM_OPERATORS, FmAlgorithm, FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate, FmReleaseRate,
     FmSustainLevel, FmTotalLevel, FmVoice,
 };
+pub use modal::{ModalBody, ModalBrightness, ModalDecay, ModalModel, ModalStrike, ModalVoice};
 pub use modulation::{
     PitchEnvelope, PitchSweep, Vibrato, VibratoDepth, VibratoLoudness, VibratoRate,
 };
@@ -62,6 +64,11 @@ pub struct Instrument {
     /// Share of the sound sent into the song's reverb.
     #[serde(default)]
     pub reverb_send: ReverbSend,
+    /// Ignores the end of each note, so it rings until it has died away by itself, like a
+    /// guitar string nobody damps or a piano with the sustain pedal down. Only applies to
+    /// sounds that do die away: modal voices, and envelopes with a sustain level of 0.
+    #[serde(default)]
+    pub let_ring: bool,
 }
 
 impl Instrument {
@@ -78,6 +85,7 @@ impl Instrument {
             volume: Volume::default(),
             pan: Pan::default(),
             reverb_send: ReverbSend::default(),
+            let_ring: false,
         }
     }
 }

@@ -36,7 +36,8 @@ pub use instrument::{
     DutyCycle, Envelope, EnvelopeTime, FM_OPERATORS, Filter, FilterCutoff, FilterEnvelopeDepth,
     FilterMode, FilterResonance, FluteBreath, FluteBrightness, FlutePuff, FluteVoice, FmAlgorithm,
     FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate, FmReleaseRate, FmSustainLevel,
-    FmTotalLevel, FmVoice, Instrument, NoiseMode, PitchEnvelope, PitchSweep, Unison, UnisonDetune,
+    FmTotalLevel, FmVoice, Instrument, ModalBody, ModalBrightness, ModalDecay, ModalModel,
+    ModalStrike, ModalVoice, NoiseMode, PitchEnvelope, PitchSweep, Unison, UnisonDetune,
     UnisonVoices, Vibrato, VibratoDepth, VibratoLoudness, VibratoRate, Voice, VoiceKind,
     WAVETABLE_LEN, WaveLevel, Wavetable,
 };

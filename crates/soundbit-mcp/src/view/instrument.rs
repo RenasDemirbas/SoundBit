@@ -46,6 +46,7 @@ pub(crate) fn instrument_view(song: &Song, id: InstrumentId) -> Value {
         "volume": instrument.volume.get(),
         "pan": instrument.pan.get(),
         "reverb_send_percent": instrument.reverb_send.get(),
+        "let_ring": instrument.let_ring,
         "used_by_patterns": used_by,
     })
 }

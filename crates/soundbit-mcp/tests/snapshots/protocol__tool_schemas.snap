@@ -278,7 +278,7 @@ expression: summary
   },
   {
     "annotations": null,
-    "description": "Adds an instrument: a voice (pulse, triangle, sawtooth, sine, noise, wavetable, fm or flute) with envelope, optional sound shaping (pitch envelope, vibrato, unison, filter), volume, pan and reverb send. Returns its id. See reference_get for voice parameters; instrument_add_preset is quicker for common sounds.",
+    "description": "Adds an instrument: a voice (pulse, triangle, sawtooth, sine, noise, wavetable, fm, flute or modal) with envelope, optional sound shaping (pitch envelope, vibrato, unison, filter), volume, pan and reverb send. Returns its id. See reference_get for voice parameters; instrument_add_preset is quicker for common sounds.",
     "input_schema": {
       "$defs": {
         "DutyCycle": {
@@ -477,6 +477,26 @@ expression: summary
             }
           },
           "type": "object"
+        },
+        "ModalModelInput": {
+          "description": "Acoustic instrument of a modal voice.",
+          "oneOf": [
+            {
+              "const": "kalimba",
+              "description": "Thumb piano: soft and nearly pure, C4-C6.",
+              "type": "string"
+            },
+            {
+              "const": "guitar",
+              "description": "Nylon-string classical guitar, E2-E5.",
+              "type": "string"
+            },
+            {
+              "const": "piano",
+              "description": "Piano, A0-C8. `let_ring` is its sustain pedal.",
+              "type": "string"
+            }
+          ]
         },
         "NoiseMode": {
           "enum": [
@@ -787,6 +807,64 @@ expression: summary
                 "type"
               ],
               "type": "object"
+            },
+            {
+              "description": "Struck or plucked acoustic instrument that rings by itself. Louder notes are brighter.\nOf the envelope only `release_ms` counts: how quickly a note is damped when it ends.",
+              "properties": {
+                "body": {
+                  "description": "Resonance of the wooden body in percent, 0-100. Defaults to 50.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "brightness": {
+                  "description": "High partials in percent, 0-100. Defaults to 50, the natural instrument.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "decay": {
+                  "description": "How long notes ring, 0-100. Defaults to 50; every 25 more doubles the time.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "model": {
+                  "$ref": "#/$defs/ModalModelInput",
+                  "description": "The instrument."
+                },
+                "strike": {
+                  "description": "Finger or hammer noise in percent, 0-100. Defaults to 50.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "const": "modal",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "model"
+              ],
+              "type": "object"
             }
           ]
         }
@@ -800,6 +878,13 @@ expression: summary
         "filter": {
           "$ref": "#/$defs/FilterInput",
           "description": "Resonant filter."
+        },
+        "let_ring": {
+          "description": "true lets notes ring until they have died away, ignoring their written length: a sustain\npedal for piano, open strings for guitar and kalimba. Only for modal voices and\nenvelopes with sustain 0.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "name": {
           "description": "Display name, e.g. \"Lead\" or \"Kick\".",
@@ -1109,6 +1194,26 @@ expression: summary
           },
           "type": "object"
         },
+        "ModalModelInput": {
+          "description": "Acoustic instrument of a modal voice.",
+          "oneOf": [
+            {
+              "const": "kalimba",
+              "description": "Thumb piano: soft and nearly pure, C4-C6.",
+              "type": "string"
+            },
+            {
+              "const": "guitar",
+              "description": "Nylon-string classical guitar, E2-E5.",
+              "type": "string"
+            },
+            {
+              "const": "piano",
+              "description": "Piano, A0-C8. `let_ring` is its sustain pedal.",
+              "type": "string"
+            }
+          ]
+        },
         "NoiseMode": {
           "enum": [
             "long",
@@ -1418,6 +1523,64 @@ expression: summary
                 "type"
               ],
               "type": "object"
+            },
+            {
+              "description": "Struck or plucked acoustic instrument that rings by itself. Louder notes are brighter.\nOf the envelope only `release_ms` counts: how quickly a note is damped when it ends.",
+              "properties": {
+                "body": {
+                  "description": "Resonance of the wooden body in percent, 0-100. Defaults to 50.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "brightness": {
+                  "description": "High partials in percent, 0-100. Defaults to 50, the natural instrument.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "decay": {
+                  "description": "How long notes ring, 0-100. Defaults to 50; every 25 more doubles the time.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "model": {
+                  "$ref": "#/$defs/ModalModelInput",
+                  "description": "The instrument."
+                },
+                "strike": {
+                  "description": "Finger or hammer noise in percent, 0-100. Defaults to 50.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "const": "modal",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "model"
+              ],
+              "type": "object"
             }
           ]
         }
@@ -1437,6 +1600,13 @@ expression: summary
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "let_ring": {
+          "description": "true lets notes ring until they have died away, ignoring their written length: a sustain\npedal for piano, open strings for guitar and kalimba. Only for modal voices and\nenvelopes with sustain 0.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "name": {
           "description": "New name.",

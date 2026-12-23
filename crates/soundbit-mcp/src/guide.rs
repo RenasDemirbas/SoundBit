@@ -13,7 +13,7 @@ you make is undoable (history_undo) and is shown to the user as an 'AI:' step.
 
 Song model:
 - Instruments define a sound: a voice (pulse, triangle, sawtooth, sine, noise, wavetable, fm, \
-flute) plus envelope, volume and pan, and optional sound shaping: a pitch envelope (kicks, toms, \
+flute, modal) plus envelope, volume and pan, and optional sound shaping: a pitch envelope (kicks, toms, \
 timpani, lasers), vibrato, unison (detuned copies for strings and choirs), a resonant filter \
 and a reverb send into the song's shared reverb room. preset_list offers ready-made \
 instruments (orchestral strings, brass, choir, timpani, drum kit, chip leads, FM keys); \
@@ -58,6 +58,10 @@ pub(crate) fn reference() -> Value {
             "flute": {
                 "params": {"brightness": "0-100 overtones", "breath": "0-100 air noise", "puff": "0-100 burst of air at the start"},
                 "use": "Warm flutes and ocarinas; velocity changes the timbre. Not available in chip profiles. Notes C4-C7.",
+            },
+            "modal": {
+                "params": {"model": "kalimba | guitar | piano", "brightness": "0-100, 50 natural", "decay": "0-100, 50 natural, +25 doubles the ringing time", "strike": "0-100 finger or hammer noise", "body": "0-100 wooden body"},
+                "use": "Acoustic instruments that ring by themselves; velocity changes the timbre. Set let_ring for arpeggios and open strings. Uses only the envelope's release. Not available in chip profiles. Kalimba C4-C6, guitar E2-E5, piano A0-C8 (let_ring is the sustain pedal: use it within one harmony; brightness 20-30 gives a felt piano).",
             },
         },
         "envelope": "attack_ms, decay_ms, release_ms 0-10000; sustain_percent 0-100.",

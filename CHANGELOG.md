@@ -23,10 +23,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   each note, in the editor and over MCP. New presets "Concert Flute" and "Ocarina"; the old
   "Flute" preset is unchanged.
 - Vibrato can grow in over a fade time and move the loudness as well as the pitch.
+- Modal voice for struck and plucked acoustic instruments, with the models kalimba and guitar and
+  settings for brightness, decay, strike and body (ADR 0009). Presets "Kalimba" and "Nylon
+  Guitar".
+- Piano model for the modal voice, with stretched tuning, two-stage decay and hammers that sound
+  brighter when they strike harder (ADR 0010). Presets "Grand Piano" and "Felt Piano".
+- `let_ring` for instruments: notes ignore their end and ring until they have died away, also
+  across the end of a loop. Exports of such songs may last up to 20 seconds beyond the
+  arrangement and fade out.
 
 ### Changed
 
 - Project format version 3. Version 2 files load unchanged and sound the same.
+- Notes that are cut because a track plays more than eight at once are now chosen by their real
+  age after a loop has jumped back.
 
 ## [0.1.0] - 2026-10-26
 

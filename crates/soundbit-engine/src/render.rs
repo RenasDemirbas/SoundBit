@@ -23,13 +23,21 @@ pub enum RenderMode {
     /// Everything from the start of the song, ending with a seamless loop.
     IntroAndLoop,
 }
+/// Longest tail of a song with ringing notes. Low strings need far longer to die away than a
+/// release; what is left after this time is faded out.
+const RINGING_TAIL_SECONDS: u32 = 20;
+
+/// Length of that fade.
+const FADE_SECONDS: u32 = 2;
 
 /// Settings for [`render`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RenderOptions {
     /// Output sample rate in hertz.
     pub sample_rate: u32,
-    /// Longest time notes may keep releasing after the arrangement ends. Loops have no tail.
+    /// Longest time notes may keep releasing after the arrangement ends. Songs with ringing
+    /// notes (`let_ring`) get at least 20 seconds and end with a fade if they need more. Loops
+    /// have no tail.
     pub max_tail_seconds: u32,
     /// What to render.
     pub mode: RenderMode,
@@ -113,12 +121,21 @@ pub fn render(song: &Song, options: &RenderOptions) -> Result<Rendered, EngineEr
 }
 
 fn render_once(engine: &mut Engine, options: &RenderOptions) -> Vec<f32> {
-    let limit = engine.schedule().end_sample()
-        + u64::from(options.max_tail_seconds) * u64::from(options.sample_rate);
+    let rings = engine.schedule().rings();
+    let tail_seconds = if rings {
+        options.max_tail_seconds.max(RINGING_TAIL_SECONDS)
+    } else {
+        options.max_tail_seconds
+    };
+    let limit =
+        engine.schedule().end_sample() + u64::from(tail_seconds) * u64::from(options.sample_rate);
     let mut samples = Vec::new();
     while !engine.is_finished() && engine.position() < limit {
         let frames = (limit - engine.position()).min(BLOCK_FRAMES as u64);
         process_into(engine, frames, &mut samples);
+    }
+    if rings && !engine.is_finished() {
+        fade_out(&mut samples, options.sample_rate);
     }
     samples
 }
@@ -133,5 +150,19 @@ pub(crate) fn process_into(engine: &mut Engine, frames: u64, samples: &mut Vec<f
         engine.process(out);
         samples.extend_from_slice(out);
         left -= count as u64;
+    }
+}
+
+/// Fades the last seconds of interleaved `samples` to silence.
+fn fade_out(samples: &mut [f32], sample_rate: u32) {
+    let length = (FADE_SECONDS * sample_rate) as usize * usize::from(CHANNELS);
+    let start = samples.len().saturating_sub(length);
+    let tail = &mut samples[start..];
+    let frames = tail.len() / usize::from(CHANNELS);
+    for (index, frame) in tail.chunks_exact_mut(usize::from(CHANNELS)).enumerate() {
+        let gain = (frames - 1 - index) as f32 / frames as f32;
+        for sample in frame {
+            *sample *= gain * gain;
+        }
     }
 }
