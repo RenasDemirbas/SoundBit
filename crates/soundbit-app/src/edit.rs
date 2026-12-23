@@ -5,7 +5,7 @@
 
 use soundbit_core::{
     ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, Removed,
-    Reverb, Scale, Song, SongMeta, TimeSettings, Track, TrackId, TrackSettings,
+    Reverb, Scale, Song, SongMeta, TempoPoint, TimeSettings, Track, TrackId, TrackSettings,
 };
 
 /// An entity created by a command.
@@ -24,6 +24,7 @@ pub enum Created {
 pub(crate) enum Edit {
     Meta(SongMeta),
     Timing(TimeSettings),
+    TempoPoints(Vec<TempoPoint>),
     Scale(Scale),
     ChipProfile(ChipProfile),
     LoopRange(Option<LoopRange>),
@@ -95,6 +96,7 @@ impl Edit {
         Ok(match self {
             Self::Meta(meta) => undo(Self::Meta(song.set_meta(meta))),
             Self::Timing(timing) => undo(Self::Timing(song.set_timing(timing)?)),
+            Self::TempoPoints(points) => undo(Self::TempoPoints(song.set_tempo_points(points)?)),
             Self::Scale(scale) => undo(Self::Scale(song.set_scale(scale))),
             Self::ChipProfile(profile) => undo(Self::ChipProfile(song.set_chip_profile(profile))),
             Self::LoopRange(range) => undo(Self::LoopRange(song.set_loop_range(range))),

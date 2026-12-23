@@ -2,7 +2,7 @@
 
 use soundbit_core::{
     BeatsPerBar, Bpm, ChipProfile, LoopRange, Reverb, ReverbDamping, RoomSize, Scale, Song,
-    SongMeta, StepsPerBeat, Swing, TimeSettings,
+    SongMeta, StepsPerBeat, Swing, TempoPoint, TimeSettings,
 };
 
 use crate::edit::Edit;
@@ -77,6 +77,8 @@ pub enum SongCommand {
     UpdateMeta(MetaChanges),
     /// Change tempo or grid. Fails if a pattern would no longer fit in a bar.
     UpdateTiming(TimingChanges),
+    /// Replace all points at which the tempo changes; an empty list keeps one tempo throughout.
+    SetTempoPoints(Vec<TempoPoint>),
     /// Change the key and scale.
     SetScale(Scale),
     /// Change the chip profile.
@@ -92,6 +94,7 @@ impl SongCommand {
         match self {
             Self::UpdateMeta(_) => "Edit song details".to_owned(),
             Self::UpdateTiming(_) => "Change tempo and grid".to_owned(),
+            Self::SetTempoPoints(_) => "Change tempo curve".to_owned(),
             Self::SetScale(scale) => format!("Set scale to {} {:?}", scale.root, scale.kind),
             Self::SetChipProfile(profile) => format!("Set chip profile to {}", profile.name()),
             Self::SetLoopRange(Some(range)) => {
@@ -106,6 +109,7 @@ impl SongCommand {
         match self {
             Self::UpdateMeta(changes) => Edit::Meta(changes.applied_to(song.meta())),
             Self::UpdateTiming(changes) => Edit::Timing(changes.applied_to(song.timing())),
+            Self::SetTempoPoints(points) => Edit::TempoPoints(points),
             Self::SetScale(scale) => Edit::Scale(scale),
             Self::SetChipProfile(profile) => Edit::ChipProfile(profile),
             Self::SetLoopRange(range) => Edit::LoopRange(range),

@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use soundbit_app::Session;
+use soundbit_app::model::TempoChange;
 
 pub(crate) fn run(input: &Path) -> anyhow::Result<()> {
     let session = Session::open(input)?;
@@ -21,6 +22,13 @@ pub(crate) fn run(input: &Path) -> anyhow::Result<()> {
         timing.steps_per_beat.get(),
         timing.swing.get()
     );
+    for point in song.tempo_points() {
+        let change = match point.change {
+            TempoChange::Jump => "from",
+            TempoChange::Glide => "gliding until",
+        };
+        println!("             {} bpm {change} {}", point.bpm.get(), point.at);
+    }
     println!("Scale:       {} {:?}", scale.root, scale.kind);
     println!("Chip:        {}", song.chip_profile().name());
     println!(
