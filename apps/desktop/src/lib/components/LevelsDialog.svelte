@@ -64,7 +64,7 @@
             <th></th>
             <th>Song</th>
             {#each report.sections as [start, end] (start)}
-              <th>Bars {start + 1}–{end}</th>
+              <th>{end - start > 1 ? `Bars ${start}–${end - 1}` : `Bar ${start}`}</th>
             {/each}
           </tr>
         </thead>
