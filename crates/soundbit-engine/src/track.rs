@@ -15,6 +15,7 @@ const FADING_VOICES: usize = 4;
 /// unnoticed under the new note, long enough not to click.
 const FADE_SECONDS: f64 = 0.015;
 
+// RT-SAFE
 #[allow(
     clippy::cast_possible_truncation,
     reason = "a few thousand samples fit an f32"
@@ -150,6 +151,7 @@ impl TrackPlayer {
         &mut self.voices[index]
     }
 
+    // RT-SAFE
     /// The quietest of the voices that `eligible` accepts.
     fn quietest(&self, eligible: impl Fn(&Voice) -> bool) -> Option<usize> {
         self.voices
@@ -160,6 +162,7 @@ impl TrackPlayer {
             .map(|(index, _)| index)
     }
 
+    // RT-SAFE
     /// The sounding note that started first.
     fn oldest(&mut self) -> &mut Voice {
         let index = self

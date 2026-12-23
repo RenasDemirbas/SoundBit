@@ -77,7 +77,7 @@ fn note_end_damps_only_without_let_ring() {
         ))
     };
     assert!(late(true) > 0.01);
-    assert_eq!(late(false), 0.0);
+    assert!(late(false) <= 0.0);
 }
 
 #[test]
@@ -88,12 +88,12 @@ fn decaying_envelopes_ring_too_but_sustained_ones_still_end() {
     pluck.let_ring = true;
     let samples = left(&bar(pluck.clone(), &[(60, 0, 1)]));
     assert!(rms(slice(&samples, 0.6, 0.2, RATE)) > 0.01);
-    assert_eq!(rms(slice(&samples, 1.2, 0.5, RATE)), 0.0);
+    assert!(rms(slice(&samples, 1.2, 0.5, RATE)) <= 0.0);
 
     let mut organ = pluck;
     organ.envelope.sustain = soundbit_core::Level::MAX;
     let samples = left(&bar(organ, &[(60, 0, 1)]));
-    assert_eq!(rms(slice(&samples, 1.0, 0.5, RATE)), 0.0);
+    assert!(rms(slice(&samples, 1.0, 0.5, RATE)) <= 0.0);
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn ringing_notes_survive_the_loop_but_not_a_seek() {
     assert!(rms(slice(&ringing, 2.3, 0.3, RATE)) > 0.01);
     assert!(largest_step(slice(&ringing, 1.99, 0.02, RATE)) < 0.02);
     let held = looped(&bar(guitar(false), &[(52, 28, 4)]), 3);
-    assert_eq!(rms(slice(&held, 2.3, 0.3, RATE)), 0.0);
+    assert!(rms(slice(&held, 2.3, 0.3, RATE)) <= 0.0);
 
     let mut engine = Engine::new(Schedule::compile(&song, RATE).expect("valid rate"));
     let mut out = vec![0.0_f32; 2 * 90_000];
