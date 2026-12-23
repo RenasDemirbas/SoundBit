@@ -30,6 +30,7 @@ pub(crate) fn song_view(session: &Session, workspace: &Workspace) -> Value {
             "steps_per_bar": timing.steps_per_bar(),
             "swing": timing.swing.get(),
         },
+        "tempo_points": song.tempo_points(),
         "scale": {"root": song.scale().root.to_string(), "kind": song.scale().kind},
         "chip_profile": song.chip_profile(),
         "reverb": {"size_percent": song.reverb().size.get(), "damping_percent": song.reverb().damping.get()},

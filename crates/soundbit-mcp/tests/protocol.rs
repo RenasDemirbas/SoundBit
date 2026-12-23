@@ -214,6 +214,44 @@ async fn errors_tell_the_agent_what_to_fix() {
 }
 
 #[tokio::test]
+async fn the_tempo_jumps_and_glides() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(
+        &client,
+        "instrument_add",
+        json!({"name": "Lead", "voice": {"type": "sine"}}),
+    )
+    .await;
+    let pattern = json!({"name": "A", "instrument_id": 1, "notes": [{"note": "C4", "start": 0}]});
+    ok(&client, "pattern_create", pattern).await;
+    ok(&client, "track_add", json!({"name": "T"})).await;
+    let place = json!({"track_id": 1, "pattern_id": 1, "start_bar": 0, "count": 4});
+    ok(&client, "arrangement_place", place).await;
+
+    let points = json!({"points": [
+        {"bar": 4, "bpm": 60, "change": "glide"}, {"bar": 2, "bpm": 60}
+    ]});
+    let song = ok(&client, "song_set_tempo", points).await;
+    assert_eq!(song["change"], "AI: Change tempo curve");
+    assert_eq!(
+        song["tempo_points"][0],
+        json!({"bar": 2, "step": 0, "bpm": 60, "change": "jump"})
+    );
+    // Two bars of 2 s and two of 4 s.
+    assert_eq!(song["length"]["seconds"], 12.0);
+
+    let wrong = json!({"points": [{"bar": 0, "bpm": 90}, {"bar": 1, "bpm": 900}]});
+    let message = fails(&client, "song_set_tempo", wrong).await;
+    assert!(message.starts_with("points[1]: bpm must be"), "{message}");
+    let song = ok(&client, "song_set_tempo", json!({"points": []})).await;
+    assert_eq!(song["length"]["seconds"], 8.0);
+    ok(&client, "history_undo", json!({})).await;
+    let song = ok(&client, "song_get", json!({})).await;
+    assert_eq!(song["length"]["seconds"], 12.0);
+}
+
+#[tokio::test]
 async fn presets_and_sound_shaping() {
     let dir = tempfile::tempdir().expect("temp dir");
     let client = connect(dir.path()).await;
@@ -342,6 +380,6 @@ async fn tool_schemas_are_stable() {
             })
         })
         .collect();
-    assert_eq!(summary.len(), 30);
+    assert_eq!(summary.len(), 31);
     insta::assert_json_snapshot!("tool_schemas", summary);
 }
