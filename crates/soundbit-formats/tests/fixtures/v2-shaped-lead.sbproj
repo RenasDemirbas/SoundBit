@@ -1,0 +1,26 @@
+{
+  "format": "soundbit-project",
+  "format_version": 2,
+  "song": {
+    "meta": { "title": "Shaped Lead", "author": "SoundBit contributors", "description": "" },
+    "reverb": { "size": 60, "damping": 40 },
+    "instruments": [
+      {
+        "id": 1,
+        "name": "Lead",
+        "voice": { "type": "sine" },
+        "envelope": { "attack": 60, "decay": 200, "sustain": 80, "release": 150 },
+        "vibrato": { "depth": 18, "rate": 55, "delay": 180 },
+        "unison": { "voices": 2, "detune": 9 },
+        "filter": { "mode": "low_pass", "cutoff": 3000, "resonance": 10, "envelope_depth": 0 },
+        "volume": 65,
+        "pan": 10,
+        "reverb_send": 40
+      }
+    ],
+    "patterns": [
+      { "id": 1, "name": "A", "instrument": 1, "notes": [{ "pitch": 72, "start": 0, "length": 8, "velocity": 100 }] }
+    ],
+    "tracks": [{ "id": 1, "name": "Lead", "volume": 80, "clips": [{ "bar": 0, "pattern": 1 }] }]
+  }
+}

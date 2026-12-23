@@ -2,6 +2,7 @@
 
 mod envelope;
 mod filter;
+mod flute;
 mod fm;
 mod modulation;
 mod unison;
@@ -12,11 +13,14 @@ use serde::{Deserialize, Serialize};
 
 pub use envelope::{Envelope, EnvelopeTime};
 pub use filter::{Filter, FilterCutoff, FilterEnvelopeDepth, FilterMode, FilterResonance};
+pub use flute::{FluteBreath, FluteBrightness, FlutePuff, FluteVoice};
 pub use fm::{
     FM_OPERATORS, FmAlgorithm, FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate, FmReleaseRate,
     FmSustainLevel, FmTotalLevel, FmVoice,
 };
-pub use modulation::{PitchEnvelope, PitchSweep, Vibrato, VibratoDepth, VibratoRate};
+pub use modulation::{
+    PitchEnvelope, PitchSweep, Vibrato, VibratoDepth, VibratoLoudness, VibratoRate,
+};
 pub use unison::{Unison, UnisonDetune, UnisonVoices};
 pub use voice::{DutyCycle, NoiseMode, Voice, VoiceKind};
 pub use wavetable::{WAVETABLE_LEN, WaveLevel, Wavetable};

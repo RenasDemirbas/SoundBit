@@ -33,6 +33,13 @@ export interface FmOperator {
   release_rate: number;
 }
 
+/** All in percent: overtones, breath noise and the puff of air at the start of a note. */
+export interface FluteSettings {
+  brightness: number;
+  breath: number;
+  puff: number;
+}
+
 export type Voice =
   | { type: 'pulse'; duty: DutyCycle }
   | { type: 'triangle' }
@@ -40,7 +47,8 @@ export type Voice =
   | { type: 'sine' }
   | { type: 'noise'; mode: NoiseMode }
   | { type: 'wavetable'; samples: number[] }
-  | { type: 'fm'; algorithm: number; feedback: number; operators: FmOperator[] };
+  | { type: 'fm'; algorithm: number; feedback: number; operators: FmOperator[] }
+  | ({ type: 'flute' } & FluteSettings);
 
 export type VoiceKind = Voice['type'];
 
@@ -57,11 +65,13 @@ export interface PitchEnvelope {
   time: number;
 }
 
-/** `depth` in cents, `rate` in tenths of a hertz, `delay` in ms. */
+/** `depth` in cents, `rate` in tenths of a hertz, `delay` and `fade` in ms, `loudness` in percent. */
 export interface Vibrato {
   depth: number;
   rate: number;
   delay: number;
+  fade: number;
+  loudness: number;
 }
 
 /** `voices` copies, outermost detuned by `detune` cents. */

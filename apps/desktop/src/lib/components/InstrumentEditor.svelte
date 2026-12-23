@@ -7,6 +7,7 @@
   import Slider from '../ui/Slider.svelte';
   import EnvelopeControls from './EnvelopeControls.svelte';
   import FilterControls from './FilterControls.svelte';
+  import FluteControls from './FluteControls.svelte';
   import ModulationControls from './ModulationControls.svelte';
 
   let { instrument }: { instrument: Instrument } = $props();
@@ -66,6 +67,8 @@
       <Segmented label="Noise mode" options={MODES} value={instrument.voice.mode}
         onchange={(mode) => act({ voice: { type: 'noise', mode } })} />
     </div>
+  {:else if instrument.voice.type === 'flute'}
+    <FluteControls voice={instrument.voice} onchange={(voice) => act({ voice })} />
   {/if}
 
   <Slider label="Volume" min={0} max={100} value={instrument.volume} onchange={(volume) => act({ volume })} />

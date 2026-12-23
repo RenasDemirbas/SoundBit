@@ -4,7 +4,10 @@
 //! Simper (Cytomic, "Linear Trapezoidal Integrated SVF", 2013). Unlike the classic Chamberlin
 //! design it stays stable at every cutoff and resonance, so cutoff sweeps cannot blow up.
 
-use crate::math::sine;
+use crate::math::{sine, sqrt};
+
+/// Resonance that gives a band of noise a hint of pitch (see [`Svf::set_shape`]).
+const NOISE_RESONANCE: f64 = 0.4;
 
 /// Which band the filter outputs.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -70,6 +73,15 @@ impl Svf {
         self.a1 = 1.0 / (1.0 + g * (g + self.k));
         self.a2 = g * self.a1;
         self.a3 = g * self.a2;
+    }
+
+    /// Tunes to a band of noise around `hz` and returns the gain that brings white noise in
+    /// `[-1, 1)` to an RMS level of 1 behind the filter, at any pitch and sample rate.
+    pub fn tune_noise_band(&mut self, hz: f64, sample_rate: f64) -> f64 {
+        self.set_shape(FilterResponse::BandPass, NOISE_RESONANCE);
+        self.set_cutoff(hz, sample_rate);
+        // Such noise has power 1/3; the band passes pi * hz / (damping * rate) of it.
+        sqrt(3.0 * self.k * sample_rate / (core::f64::consts::PI * hz.max(1.0)))
     }
 
     /// Clears the filter's memory, e.g. when a new note starts.

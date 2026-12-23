@@ -149,7 +149,7 @@ fn show_created(session: &Session, outcome: &Outcome) -> serde_json::Value {
 impl SoundBitServer {
     #[tool(
         description = "Adds an instrument: a voice (pulse, triangle, sawtooth, sine, noise, \
-                       wavetable or fm) with envelope, optional sound shaping (pitch envelope, \
+                       wavetable, fm or flute) with envelope, optional sound shaping (pitch envelope, \
                        vibrato, unison, filter), volume, pan and reverb send. Returns its id. \
                        See reference_get for voice parameters; instrument_add_preset is quicker \
                        for common sounds."

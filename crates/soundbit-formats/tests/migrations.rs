@@ -10,6 +10,7 @@ use soundbit_core::{Filter, Instrument, PitchEnvelope, Reverb, ReverbSend, Uniso
 use soundbit_formats::{FORMAT_VERSION, from_project_json, to_project_json};
 
 const V1: &str = include_str!("fixtures/v1-two-voices.sbproj");
+const V2: &str = include_str!("fixtures/v2-shaped-lead.sbproj");
 
 fn has_no_sound_shaping(instrument: &Instrument) -> bool {
     instrument.pitch_envelope == PitchEnvelope::default()
@@ -31,6 +32,18 @@ fn version_1_loads_with_shaping_off() {
 #[test]
 fn version_1_is_saved_as_the_current_version() {
     let song = from_project_json(V1).expect("version 1 loads");
+    let text = to_project_json(&song).expect("serializes");
+    assert!(text.contains(&format!("\"format_version\": {FORMAT_VERSION}")));
+    assert_eq!(from_project_json(&text).expect("reloads"), song);
+}
+
+#[test]
+fn version_2_keeps_its_shaping() {
+    let song = from_project_json(V2).expect("version 2 loads");
+    let (_, lead) = song.instruments().next().expect("has an instrument");
+    assert_eq!(lead.vibrato.depth.get(), 18);
+    assert_eq!(lead.unison.voices.get(), 2);
+    assert_eq!(lead.reverb_send.get(), 40);
     let text = to_project_json(&song).expect("serializes");
     assert!(text.contains(&format!("\"format_version\": {FORMAT_VERSION}")));
     assert_eq!(from_project_json(&text).expect("reloads"), song);

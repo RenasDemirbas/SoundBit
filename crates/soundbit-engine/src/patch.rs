@@ -1,7 +1,9 @@
 //! Instruments converted into ready-to-play DSP parameters.
 
-use soundbit_core::{FmOperator, FmVoice, Instrument, NoiseMode, Pan, Voice, Wavetable};
-use soundbit_dsp::{AdsrParams, FmParams, PitchModParams, WAVETABLE_LEN, YmOperator};
+use soundbit_core::{
+    FluteVoice, FmOperator, FmVoice, Instrument, NoiseMode, Pan, Voice, Wavetable,
+};
+use soundbit_dsp::{AdsrParams, FluteParams, FmParams, PitchModParams, WAVETABLE_LEN, YmOperator};
 
 use crate::shaping::{FilterPatch, UnisonPatch, pitch_params, reverb_send};
 
@@ -18,6 +20,7 @@ pub(crate) enum SourcePatch {
     Noise { short: bool },
     Wavetable([f32; WAVETABLE_LEN]),
     Fm(FmParams),
+    Flute(FluteParams),
 }
 
 /// Left and right gain factors.
@@ -95,6 +98,7 @@ fn source_patch(voice: &Voice, sample_rate: u32) -> SourcePatch {
         },
         Voice::Wavetable(table) => SourcePatch::Wavetable(normalized(table)),
         Voice::Fm(fm) => SourcePatch::Fm(fm_params(fm, sample_rate)),
+        Voice::Flute(flute) => SourcePatch::Flute(flute_params(*flute)),
     }
 }
 
@@ -115,6 +119,14 @@ fn fm_params(voice: &FmVoice, sample_rate: u32) -> FmParams {
         &voice.operators.map(ym_operator),
         f64::from(sample_rate),
     )
+}
+
+fn flute_params(voice: FluteVoice) -> FluteParams {
+    FluteParams {
+        brightness: f64::from(voice.brightness.get()) / 100.0,
+        breath: f64::from(voice.breath.get()) / 100.0,
+        puff: f64::from(voice.puff.get()) / 100.0,
+    }
 }
 
 fn ym_operator(op: FmOperator) -> YmOperator {

@@ -152,6 +152,7 @@ pub(crate) fn shaped_song() -> Song {
         depth: VibratoDepth::new(40).expect("in range"),
         rate: VibratoRate::new(60).expect("in range"),
         delay: ms(100),
+        ..Vibrato::default()
     };
     lead.reverb_send = send(40);
     add_instrument_part(&mut song, lead, &[note("E5", 0, 8), note("G5", 8, 8)]);

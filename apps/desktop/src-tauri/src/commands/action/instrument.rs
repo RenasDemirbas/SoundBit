@@ -75,6 +75,8 @@ fn vibrato(value: Vibrato) -> VibratoChanges {
         depth: Some(value.depth),
         rate: Some(value.rate),
         delay: Some(value.delay),
+        fade: Some(value.fade),
+        loudness: Some(value.loudness),
     }
 }
 

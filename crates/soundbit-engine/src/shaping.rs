@@ -67,17 +67,17 @@ pub(crate) fn pitch_params(
     } else {
         f64::from(sweep.semitones.get())
     };
-    let depth = if vibrato.is_off() {
-        0.0
-    } else {
-        f64::from(vibrato.depth.get())
-    };
     PitchModParams::new(
         sweep_semitones,
         sweep.time.get(),
-        depth,
+        f64::from(vibrato.depth.get()),
         f64::from(vibrato.rate.get()) / 10.0,
         vibrato.delay.get(),
+        sample_rate,
+    )
+    .with_swell(
+        vibrato.fade.get(),
+        f64::from(vibrato.loudness.get()) / 100.0,
         sample_rate,
     )
 }

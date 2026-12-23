@@ -3,7 +3,7 @@
 use soundbit_core::{
     EnvelopeTime, Filter, FilterCutoff, FilterEnvelopeDepth, FilterMode, FilterResonance,
     PitchEnvelope, PitchSweep, Unison, UnisonDetune, UnisonVoices, Vibrato, VibratoDepth,
-    VibratoRate,
+    VibratoLoudness, VibratoRate,
 };
 
 /// Changes to the pitch envelope.
@@ -34,6 +34,10 @@ pub struct VibratoChanges {
     pub rate: Option<VibratoRate>,
     /// New delay.
     pub delay: Option<EnvelopeTime>,
+    /// New fade-in time.
+    pub fade: Option<EnvelopeTime>,
+    /// New loudness movement.
+    pub loudness: Option<VibratoLoudness>,
 }
 
 impl VibratoChanges {
@@ -43,6 +47,8 @@ impl VibratoChanges {
             depth: self.depth.unwrap_or(current.depth),
             rate: self.rate.unwrap_or(current.rate),
             delay: self.delay.unwrap_or(current.delay),
+            fade: self.fade.unwrap_or(current.fade),
+            loudness: self.loudness.unwrap_or(current.loudness),
         }
     }
 }

@@ -4,9 +4,9 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use soundbit_app::command::EnvelopeChanges;
 use soundbit_app::model::{
-    DutyCycle, FM_OPERATORS, FmAlgorithm, FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate,
-    FmReleaseRate, FmSustainLevel, FmTotalLevel, FmVoice, NoiseMode, Voice, WAVETABLE_LEN,
-    WaveLevel, Wavetable,
+    DutyCycle, FM_OPERATORS, FluteBreath, FluteBrightness, FlutePuff, FluteVoice, FmAlgorithm,
+    FmDetune, FmFeedback, FmMultiple, FmOperator, FmRate, FmReleaseRate, FmSustainLevel,
+    FmTotalLevel, FmVoice, NoiseMode, Voice, WAVETABLE_LEN, WaveLevel, Wavetable,
 };
 
 use super::{Choice, optional};
@@ -45,6 +45,16 @@ pub(crate) enum VoiceInput {
         /// Up to four operators; missing ones are silent.
         #[serde(default)]
         operators: Vec<FmOperatorInput>,
+    },
+    /// Blown flute, from ocarina to concert flute. Louder notes are brighter. Combine it with a
+    /// slow vibrato.
+    Flute {
+        /// Overtones in percent, 0-100. Defaults to 45; an ocarina has about 10.
+        brightness: Option<u8>,
+        /// Breath noise in percent, 0-100. Defaults to 35.
+        breath: Option<u8>,
+        /// Puff of air at the start of each note in percent, 0-100. Defaults to 40.
+        puff: Option<u8>,
     },
 }
 
@@ -87,6 +97,15 @@ impl VoiceInput {
                 feedback,
                 operators,
             } => Voice::Fm(fm_voice(*algorithm, *feedback, operators)?),
+            Self::Flute {
+                brightness,
+                breath,
+                puff,
+            } => Voice::Flute(FluteVoice {
+                brightness: optional::<FluteBrightness, _>(*brightness)?.unwrap_or_default(),
+                breath: optional::<FluteBreath, _>(*breath)?.unwrap_or_default(),
+                puff: optional::<FlutePuff, _>(*puff)?.unwrap_or_default(),
+            }),
         })
     }
 }
@@ -194,6 +213,16 @@ mod tests {
                 mode: NoiseMode::Short
             })
         );
+    }
+
+    #[test]
+    fn flute_settings_are_optional_and_checked() {
+        assert_eq!(
+            voice(r#"{"type": "flute"}"#),
+            Ok(Voice::Flute(FluteVoice::default()))
+        );
+        let error = voice(r#"{"type": "flute", "breath": 101}"#).expect_err("too much");
+        assert_eq!(error, "flute breath must be between 0 and 100, got 101");
     }
 
     #[test]
