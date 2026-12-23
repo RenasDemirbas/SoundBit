@@ -68,10 +68,12 @@
 
   async function onPointerUp(): Promise<void> {
     if (!drag) return;
+    const ended = drag;
     const { from, now, added } = drag;
     const moved = from.bar !== now.bar || from.step !== now.step || from.bpm !== now.bpm;
     if (moved || added) await save($state.snapshot(points));
-    drag = null;
+    // The next drag may have begun while this one was saved.
+    if (drag === ended) drag = null;
   }
 
   function onContextMenu(event: MouseEvent): void {
@@ -113,6 +115,7 @@
     display: block;
     cursor: crosshair;
     touch-action: none;
+    user-select: none;
   }
 
   polyline {
