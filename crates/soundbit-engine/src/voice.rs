@@ -6,7 +6,16 @@ use soundbit_dsp::{Adsr, PitchMod};
 use crate::patch::{Patch, StereoGain};
 use crate::schedule::NoteEvent;
 use crate::shaping::{MAX_UNISON, VoiceFilter};
-use crate::source::Source;
+use crate::source::{NoteStart, Source};
+
+/// Seed for a note's own noise: different for every note, the same whenever it is played again.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "only the varying low bits matter"
+)]
+fn noise_seed(event: &NoteEvent, layer: usize) -> u32 {
+    (event.on as u32) ^ (u32::from(event.pitch) << 24) ^ ((layer as u32) << 22)
+}
 
 /// One rendered frame of a voice: the stereo signal plus its mono reverb send.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -55,14 +64,15 @@ impl Voice {
         self.layer_count = unison.layers.clamp(1, MAX_UNISON);
         self.layer_ratios = unison.ratios;
         self.layer_gain = unison.gain;
-        for ((layer, ratio), phase) in self
-            .layers
-            .iter_mut()
-            .zip(unison.ratios)
-            .zip(unison.phases)
-            .take(self.layer_count)
-        {
-            layer.start_at(&patch.source, self.hz * ratio, sample_rate, phase);
+        for (index, layer) in self.layers.iter_mut().take(self.layer_count).enumerate() {
+            let note = NoteStart {
+                hz: self.hz * unison.ratios[index],
+                sample_rate,
+                velocity: event.velocity,
+                phase: unison.phases[index],
+                seed: noise_seed(event, index),
+            };
+            layer.start(&patch.source, &note);
         }
         self.modulated = !patch.pitch.is_static();
         self.pitch.start(patch.pitch, sample_rate);
@@ -112,7 +122,7 @@ impl Voice {
         if finished {
             self.active = false;
         }
-        let out = sample * level;
+        let out = sample * level * self.pitch.gain();
         VoiceFrame {
             left: out * self.gain.left,
             right: out * self.gain.right,

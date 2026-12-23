@@ -12,8 +12,8 @@ SoundBit composes 8-bit and 16-bit chiptune music. One song is open at a time; e
 you make is undoable (history_undo) and is shown to the user as an 'AI:' step.
 
 Song model:
-- Instruments define a sound: a voice (pulse, triangle, sawtooth, sine, noise, wavetable, fm) \
-plus envelope, volume and pan, and optional sound shaping: a pitch envelope (kicks, toms, \
+- Instruments define a sound: a voice (pulse, triangle, sawtooth, sine, noise, wavetable, fm, \
+flute) plus envelope, volume and pan, and optional sound shaping: a pitch envelope (kicks, toms, \
 timpani, lasers), vibrato, unison (detuned copies for strings and choirs), a resonant filter \
 and a reverb send into the song's shared reverb room. preset_list offers ready-made \
 instruments (orchestral strings, brass, choir, timpani, drum kit, chip leads, FM keys); \
@@ -55,11 +55,15 @@ pub(crate) fn reference() -> Value {
                 },
                 "use": "Sega Genesis style: basses, bells, brass. Ignores the instrument envelope.",
             },
+            "flute": {
+                "params": {"brightness": "0-100 overtones", "breath": "0-100 air noise", "puff": "0-100 burst of air at the start"},
+                "use": "Warm flutes and ocarinas; velocity changes the timbre. Not available in chip profiles. Notes C4-C7.",
+            },
         },
         "envelope": "attack_ms, decay_ms, release_ms 0-10000; sustain_percent 0-100.",
         "sound_shaping": {
             "pitch_envelope": "semitones -48..48 (start offset, glides to the note) + time_ms. Kick: sine, +36 over 50 ms, play C2. Tom: +12 over 120 ms. Timpani: +5 over 90 ms.",
-            "vibrato": "depth_cents 0-100, rate_hz 0.1-20, delay_ms. Strings/flute: 10-20 cents, 5-6 Hz, 150-300 ms delay.",
+            "vibrato": "depth_cents 0-100, rate_hz 0.1-20, delay_ms, fade_ms (grows in), loudness_percent 0-50. Strings: 10-20 cents, 5-6 Hz, 150-300 ms delay. Flute: 12 cents, 5 Hz, 250 ms delay, 500 ms fade, 8 % loudness.",
             "unison": "voices 1-4, detune_cents 0-50 (outermost copies). Strings: 3 voices, 12-15 cents. Supersaw: 4 voices, 25 cents. Noise ignores it.",
             "filter": "mode off/low_pass/high_pass/band_pass, cutoff_hz 20-20000, resonance_percent 0-100, envelope_semitones -72..72 (cutoff follows the amplitude envelope). Soft strings: saw + low_pass 3000. Acid bass: low_pass 300, resonance 75, envelope 40.",
             "reverb": "reverb_send_percent 0-100 per instrument into one shared room; song_update reverb_size and reverb_damping shape the room. Orchestral: room 60-80, sends 25-50; keep kicks and basses dry.",

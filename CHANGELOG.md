@@ -7,6 +7,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Flute voice with velocity-dependent overtones, breath noise and a puff of air at the start of
+  each note, in the editor and over MCP. New presets "Concert Flute" and "Ocarina"; the old
+  "Flute" preset is unchanged.
+- Vibrato can grow in over a fade time and move the loudness as well as the pitch.
+
+### Changed
+
+- Project format version 3. Version 2 files load unchanged and sound the same.
+
 ## [0.1.0] - 2026-10-26
 
 First public release.

@@ -72,6 +72,11 @@ impl Svf {
         self.a3 = g * self.a2;
     }
 
+    /// Damping: the band-pass passes its centre with a gain of `1 / damping`.
+    pub fn damping(&self) -> f64 {
+        self.k
+    }
+
     /// Clears the filter's memory, e.g. when a new note starts.
     pub fn reset(&mut self) {
         self.ic1eq = 0.0;

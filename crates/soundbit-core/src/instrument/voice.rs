@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::{FmVoice, Wavetable};
+use super::{FluteVoice, FmVoice, Wavetable};
 
 /// Pulse width of a pulse wave, as found on the NES and Game Boy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -65,6 +65,8 @@ pub enum VoiceKind {
     Wavetable,
     /// Four-operator FM.
     Fm,
+    /// Blown flute.
+    Flute,
 }
 
 impl fmt::Display for VoiceKind {
@@ -77,6 +79,7 @@ impl fmt::Display for VoiceKind {
             Self::Noise => "noise",
             Self::Wavetable => "wavetable",
             Self::Fm => "fm",
+            Self::Flute => "flute",
         })
     }
 }
@@ -107,6 +110,8 @@ pub enum Voice {
     Wavetable(Wavetable),
     /// Four-operator FM patch.
     Fm(FmVoice),
+    /// Blown flute.
+    Flute(FluteVoice),
 }
 
 impl Voice {
@@ -120,6 +125,7 @@ impl Voice {
             Self::Noise { .. } => VoiceKind::Noise,
             Self::Wavetable(_) => VoiceKind::Wavetable,
             Self::Fm(_) => VoiceKind::Fm,
+            Self::Flute(_) => VoiceKind::Flute,
         }
     }
 }

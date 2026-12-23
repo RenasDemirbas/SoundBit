@@ -33,6 +33,8 @@ pub(crate) fn instrument_view(song: &Song, id: InstrumentId) -> Value {
             "depth_cents": vibrato.depth.get(),
             "rate_hz": f64::from(vibrato.rate.get()) / 10.0,
             "delay_ms": vibrato.delay.get(),
+            "fade_ms": vibrato.fade.get(),
+            "loudness_percent": vibrato.loudness.get(),
         },
         "unison": {"voices": unison.voices.get(), "detune_cents": unison.detune.get()},
         "filter": {

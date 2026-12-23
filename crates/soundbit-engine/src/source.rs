@@ -1,7 +1,7 @@
 //! The sound generator of one playing voice.
 
 use soundbit_dsp::{
-    FmSynth, NoiseOsc, Oscillator, PulseOsc, SawOsc, SineOsc, TriangleOsc, WavetableOsc,
+    FluteOsc, FmSynth, NoiseOsc, Oscillator, PulseOsc, SawOsc, SineOsc, TriangleOsc, WavetableOsc,
 };
 
 use crate::patch::SourcePatch;
@@ -22,6 +22,20 @@ pub(crate) enum Source {
     Noise(NoiseOsc),
     Wavetable(WavetableOsc),
     Fm(FmSynth),
+    Flute(FluteOsc),
+}
+
+/// How a note starts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct NoteStart {
+    pub(crate) hz: f64,
+    pub(crate) sample_rate: f64,
+    /// Playing strength in `(0, 1]`, for sources whose timbre depends on it.
+    pub(crate) velocity: f32,
+    /// Starting point in the waveform's cycle (unison layers).
+    pub(crate) phase: f64,
+    /// Seed for noise that belongs to this note only.
+    pub(crate) seed: u32,
 }
 
 fn tuned<O: Oscillator>(mut osc: O, hz: f64, sample_rate: f64) -> O {
@@ -32,7 +46,9 @@ fn tuned<O: Oscillator>(mut osc: O, hz: f64, sample_rate: f64) -> O {
 
 impl Source {
     // RT-SAFE
-    pub(crate) fn start(&mut self, patch: &SourcePatch, hz: f64, sample_rate: f64) {
+    /// Starts a note.
+    pub(crate) fn start(&mut self, patch: &SourcePatch, note: &NoteStart) {
+        let (hz, sample_rate) = (note.hz, note.sample_rate);
         *self = match *patch {
             SourcePatch::Pulse { duty } => Self::Pulse(tuned(PulseOsc::new(duty), hz, sample_rate)),
             SourcePatch::Triangle => Self::Triangle(tuned(TriangleOsc::default(), hz, sample_rate)),
@@ -49,15 +65,16 @@ impl Source {
                 synth.note_on(&params, hz, sample_rate);
                 Self::Fm(synth)
             }
+            SourcePatch::Flute(params) => Self::Flute(FluteOsc::new(
+                &params,
+                hz,
+                sample_rate,
+                f64::from(note.velocity),
+                note.seed,
+            )),
         };
-    }
-
-    // RT-SAFE
-    /// Starts a note at a given point of the waveform's cycle (unison layers).
-    pub(crate) fn start_at(&mut self, patch: &SourcePatch, hz: f64, sample_rate: f64, phase: f64) {
-        self.start(patch, hz, sample_rate);
-        if phase != 0.0 {
-            self.set_phase(phase);
+        if note.phase != 0.0 {
+            self.set_phase(note.phase);
         }
     }
 
@@ -73,6 +90,7 @@ impl Source {
             Self::Noise(osc) => osc.set_frequency(hz, sample_rate),
             Self::Wavetable(osc) => osc.set_frequency(hz, sample_rate),
             Self::Fm(synth) => synth.set_frequency(hz, sample_rate),
+            Self::Flute(osc) => osc.set_frequency(hz, sample_rate),
         }
     }
 
@@ -84,6 +102,7 @@ impl Source {
             Self::Sawtooth(osc) => osc.set_phase(phase),
             Self::Sine(osc) => osc.set_phase(phase),
             Self::Wavetable(osc) => osc.set_phase(phase),
+            Self::Flute(osc) => osc.set_phase(phase),
             // Noise has no cycle; FM operators keep their own phases.
             Self::Silent | Self::Noise(_) | Self::Fm(_) => {}
         }
@@ -122,6 +141,7 @@ impl Source {
             Self::Noise(osc) => osc.next_sample(),
             Self::Wavetable(osc) => osc.next_sample(),
             Self::Fm(synth) => synth.next_sample(),
+            Self::Flute(osc) => osc.next_sample(),
         }
     }
 }

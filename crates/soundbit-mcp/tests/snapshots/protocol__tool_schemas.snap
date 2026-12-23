@@ -1,6 +1,5 @@
 ---
 source: crates/soundbit-mcp/tests/protocol.rs
-assertion_line: 349
 expression: summary
 ---
 [
@@ -253,7 +252,7 @@ expression: summary
   },
   {
     "annotations": null,
-    "description": "Adds an instrument: a voice (pulse, triangle, sawtooth, sine, noise, wavetable or fm) with envelope, optional sound shaping (pitch envelope, vibrato, unison, filter), volume, pan and reverb send. Returns its id. See reference_get for voice parameters; instrument_add_preset is quicker for common sounds.",
+    "description": "Adds an instrument: a voice (pulse, triangle, sawtooth, sine, noise, wavetable, fm or flute) with envelope, optional sound shaping (pitch envelope, vibrato, unison, filter), volume, pan and reverb send. Returns its id. See reference_get for voice parameters; instrument_add_preset is quicker for common sounds.",
     "input_schema": {
       "$defs": {
         "DutyCycle": {
@@ -535,6 +534,26 @@ expression: summary
                 "null"
               ]
             },
+            "fade_ms": {
+              "description": "Milliseconds the vibrato takes to grow to full depth after the delay, 0-10000; 300-600\nsounds sung or blown, 0 starts at once.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "loudness_percent": {
+              "description": "How far it moves the loudness too, in percent up and down, 0-50; 5-12 suits winds.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "rate_hz": {
               "description": "Speed in hertz, 0.1-20.0; 5-6 sounds natural.",
               "format": "float",
@@ -692,6 +711,49 @@ expression: summary
                 },
                 "type": {
                   "const": "fm",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Blown flute, from ocarina to concert flute. Louder notes are brighter. Combine it with a\nslow vibrato.",
+              "properties": {
+                "breath": {
+                  "description": "Breath noise in percent, 0-100. Defaults to 35.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "brightness": {
+                  "description": "Overtones in percent, 0-100. Defaults to 45; an ocarina has about 10.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "puff": {
+                  "description": "Puff of air at the start of each note in percent, 0-100. Defaults to 40.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "const": "flute",
                   "type": "string"
                 }
               },
@@ -1103,6 +1165,26 @@ expression: summary
                 "null"
               ]
             },
+            "fade_ms": {
+              "description": "Milliseconds the vibrato takes to grow to full depth after the delay, 0-10000; 300-600\nsounds sung or blown, 0 starts at once.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "loudness_percent": {
+              "description": "How far it moves the loudness too, in percent up and down, 0-50; 5-12 suits winds.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "rate_hz": {
               "description": "Speed in hertz, 0.1-20.0; 5-6 sounds natural.",
               "format": "float",
@@ -1260,6 +1342,49 @@ expression: summary
                 },
                 "type": {
                   "const": "fm",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Blown flute, from ocarina to concert flute. Louder notes are brighter. Combine it with a\nslow vibrato.",
+              "properties": {
+                "breath": {
+                  "description": "Breath noise in percent, 0-100. Defaults to 35.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "brightness": {
+                  "description": "Overtones in percent, 0-100. Defaults to 45; an ocarina has about 10.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "puff": {
+                  "description": "Puff of air at the start of each note in percent, 0-100. Defaults to 40.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "const": "flute",
                   "type": "string"
                 }
               },

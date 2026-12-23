@@ -44,6 +44,11 @@ pub(crate) struct VibratoInput {
     rate_hz: Option<f32>,
     /// Milliseconds before the vibrato starts, 0-10000; 150-300 sounds like a real player.
     delay_ms: Option<u16>,
+    /// Milliseconds the vibrato takes to grow to full depth after the delay, 0-10000; 300-600
+    /// sounds sung or blown, 0 starts at once.
+    fade_ms: Option<u16>,
+    /// How far it moves the loudness too, in percent up and down, 0-50; 5-12 suits winds.
+    loudness_percent: Option<u8>,
 }
 
 impl VibratoInput {
@@ -52,6 +57,8 @@ impl VibratoInput {
             depth: optional(self.depth_cents)?,
             rate: self.rate_hz.map(rate).transpose()?,
             delay: optional(self.delay_ms)?,
+            fade: optional(self.fade_ms)?,
+            loudness: optional(self.loudness_percent)?,
         })
     }
 }
