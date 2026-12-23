@@ -169,6 +169,19 @@ export interface PresetInfo {
 /** What to export: the song with its tail, a seamless loop, or everything up to and including the loop. */
 export type ExportMode = 'song' | 'loop' | 'intro_and_loop';
 
+/** Loudness in LUFS and peak in dBFS, `null` for silence, and the share of time it sounds. */
+export interface Level {
+  lufs: number | null;
+  peak: number | null;
+  sounding: number;
+}
+
+/** Measured levels: the mix first, then every track that is not muted. */
+export interface LevelReport {
+  sections: [start: number, end: number][];
+  rows: { name: string; song: Level; sections: Level[] }[];
+}
+
 export interface PlaybackState {
   playing: boolean;
   position_bars: number | null;

@@ -1,7 +1,13 @@
 // The editor state shown by every component, and the user actions that change it.
 
 import { backend, errorMessage } from '../ipc/client';
-import { chooseProjectToOpen, chooseProjectToSave, chooseWavToSave, confirmDiscard } from '../ipc/dialogs';
+import {
+  chooseProjectToOpen,
+  chooseProjectToSave,
+  chooseWavToSave,
+  confirmDiscard,
+  confirmOverwrite,
+} from '../ipc/dialogs';
 import type { Action, EditorState, Environment, ExportMode, Instrument, Pattern, PresetInfo } from '../ipc/types';
 
 /** How long information messages stay in the status bar. */
@@ -21,6 +27,10 @@ class EditorStore {
   /** Length in steps of notes added in the pattern editor. */
   noteLength = $state(2);
   message = $state<Message | null>(null);
+  /** Exports also write every track as a file of its own. */
+  exportStems = $state(false);
+  /** Whether the level table is open. */
+  showLevels = $state(false);
   private messageId = 0;
 
   song = $derived(this.state?.song ?? null);
@@ -81,7 +91,14 @@ class EditorStore {
 
   async exportWav(mode: ExportMode = 'song'): Promise<void> {
     const path = await chooseWavToSave();
-    if (path) await this.run(async () => this.notify(await backend.exportWav(path, mode)));
+    if (!path) return;
+    const stems = this.exportStems;
+    await this.run(async () => {
+      const existing = stems ? await backend.existingStems(path) : [];
+      if (existing.length > 0 && !(await confirmOverwrite(existing))) return;
+      this.notify('Exporting…');
+      this.notify(await backend.exportWav(path, mode, stems));
+    });
   }
 
   /** Shows a message in the status bar. Information fades after a few seconds; errors stay

@@ -10,7 +10,7 @@
   import Popover from '../ui/Popover.svelte';
   import SongSettings from './SongSettings.svelte';
   import TransportControls from './TransportControls.svelte';
-  import { FILE_MENU } from './fileMenu';
+  import { fileMenu } from './fileMenu';
 
   const song = $derived(editor.song);
   const themeMenu: MenuEntry[] = $derived(
@@ -36,7 +36,7 @@
 <header class="top-bar">
   <div class="side">
     <span class="logo" title="SoundBit"><BrandMark size={30} /></span>
-    <Menu label="File" items={FILE_MENU} />
+    <Menu label="File" items={fileMenu()} />
     <div class="title">
       <input
         value={song?.meta.title ?? ''}
