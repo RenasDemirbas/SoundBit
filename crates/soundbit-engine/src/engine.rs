@@ -30,6 +30,7 @@ pub struct Engine {
     sample_rate: f64,
     position: u64,
     looping: bool,
+    clipped: bool,
 }
 
 impl Engine {
@@ -48,6 +49,7 @@ impl Engine {
             schedule,
             position: 0,
             looping: false,
+            clipped: true,
         }
     }
 
@@ -74,6 +76,12 @@ impl Engine {
         self.meters
             .as_ref()
             .map_or_else(Vec::new, |meters| meters.power(tracks))
+    }
+
+    /// Leaves out the master soft clipper, so outputs of several engines can be added up. Used by
+    /// offline rendering of single tracks.
+    pub(crate) fn bypass_clipper(&mut self) {
+        self.clipped = false;
     }
 
     /// Repeats the song's loop region, or the whole song if it has none.
@@ -133,8 +141,12 @@ impl Engine {
                 self.seek(start);
             }
             let (left, right) = self.mix_frame();
-            frame[0] = soft_clip(left * MASTER_GAIN);
-            frame[1] = soft_clip(right * MASTER_GAIN);
+            let (left, right) = (left * MASTER_GAIN, right * MASTER_GAIN);
+            (frame[0], frame[1]) = if self.clipped {
+                (soft_clip(left), soft_clip(right))
+            } else {
+                (left, right)
+            };
             self.position += 1;
         }
         frames.into_remainder().fill(0.0);

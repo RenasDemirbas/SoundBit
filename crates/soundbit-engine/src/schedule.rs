@@ -110,6 +110,16 @@ impl Schedule {
         })
     }
 
+    /// Silences all tracks except the one at `index`. Everything else, such as the length and the
+    /// reverb, stays as it is.
+    pub(crate) fn keep_only(&mut self, index: usize) {
+        for (other, plan) in self.tracks.iter_mut().enumerate() {
+            if other != index {
+                plan.events.clear();
+            }
+        }
+    }
+
     /// Converts between bars and samples for this schedule. Cheap to copy, so it can be kept
     /// on the control side after the schedule moves to the audio thread.
     pub fn position_map(&self) -> PositionMap {

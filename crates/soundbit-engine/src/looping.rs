@@ -29,13 +29,25 @@ pub struct LoopPoints {
     pub end: u64,
 }
 
+/// How a loop was found, so that a single track can be rendered in exactly the same way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LoopTake {
+    /// Rounds played before the one that was kept.
+    skipped: u64,
+    /// Whether that round sounded like the next. Otherwise its end was blended.
+    settled: bool,
+}
+
 /// Renders the loop region (or the whole song) until it settles and returns the samples with
 /// the loop in them. Without `intro` the loop is all there is.
 ///
 /// With `intro`, everything from the start of the song is kept, including rounds that had not
 /// settled yet: the first round follows the intro, not its own end, so repeating that one
 /// would click. An empty song has no loop.
-pub(crate) fn render_loop(engine: &mut Engine, intro: bool) -> (Vec<f32>, Option<LoopPoints>) {
+pub(crate) fn render_loop(
+    engine: &mut Engine,
+    intro: bool,
+) -> (Vec<f32>, Option<(LoopPoints, LoopTake)>) {
     let mut samples = Vec::new();
     let Some((start, end)) = engine.schedule().repeated_region() else {
         return (samples, None);
@@ -44,14 +56,9 @@ pub(crate) fn render_loop(engine: &mut Engine, intro: bool) -> (Vec<f32>, Option
     let rate = u64::from(engine.schedule().sample_rate());
     let max_rounds = (MAX_SETTLE_SECONDS * rate).div_ceil(length).max(MIN_ROUNDS);
 
-    engine.set_looping(true);
-    if intro {
-        process_into(engine, start, &mut samples);
-    } else {
-        engine.seek(start);
-    }
-
+    go_to_loop(engine, start, intro, &mut samples);
     let mut previous = Vec::new();
+    let mut skipped = 0;
     let mut round = play_round(engine, length);
     let mut settled = false;
     for _ in 1..max_rounds {
@@ -64,6 +71,7 @@ pub(crate) fn render_loop(engine: &mut Engine, intro: bool) -> (Vec<f32>, Option
             samples.extend_from_slice(&round);
         }
         previous = std::mem::replace(&mut round, next);
+        skipped += 1;
     }
     if !settled {
         blend_end(&mut round, &previous, rate / BLEND_FRACTION);
@@ -75,7 +83,40 @@ pub(crate) fn render_loop(engine: &mut Engine, intro: bool) -> (Vec<f32>, Option
         start: loop_start,
         end: loop_start + length,
     };
-    (samples, Some(points))
+    (samples, Some((points, LoopTake { skipped, settled })))
+}
+
+/// Renders the same rounds as an earlier [`render_loop`] did, whether or not they settle here.
+pub(crate) fn repeat_take(engine: &mut Engine, intro: bool, take: LoopTake) -> Vec<f32> {
+    let mut samples = Vec::new();
+    let Some((start, end)) = engine.schedule().repeated_region() else {
+        return samples;
+    };
+    let rate = u64::from(engine.schedule().sample_rate());
+    go_to_loop(engine, start, intro, &mut samples);
+    let mut previous = Vec::new();
+    for _ in 0..take.skipped {
+        previous = play_round(engine, end - start);
+        if intro {
+            samples.extend_from_slice(&previous);
+        }
+    }
+    let mut round = play_round(engine, end - start);
+    if !take.settled {
+        blend_end(&mut round, &previous, rate / BLEND_FRACTION);
+    }
+    samples.append(&mut round);
+    samples
+}
+
+/// Starts looping at `start`: after playing everything before it, or right there.
+fn go_to_loop(engine: &mut Engine, start: u64, intro: bool, samples: &mut Vec<f32>) {
+    engine.set_looping(true);
+    if intro {
+        process_into(engine, start, samples);
+    } else {
+        engine.seek(start);
+    }
 }
 
 fn play_round(engine: &mut Engine, frames: u64) -> Vec<f32> {

@@ -30,5 +30,5 @@ pub use engine::{CHANNELS, Engine};
 pub use error::{EngineError, MAX_SAMPLE_RATE, MIN_SAMPLE_RATE};
 pub use looping::LoopPoints;
 pub use meter::TrackPower;
-pub use render::{RenderMode, RenderOptions, Rendered, render};
+pub use render::{RenderMode, RenderOptions, Rendered, render, render_stem};
 pub use schedule::{PositionMap, Schedule};
