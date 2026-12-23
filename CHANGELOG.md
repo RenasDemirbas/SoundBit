@@ -7,6 +7,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Volume curves for tracks (ADR 0015): points in percent of the track volume with straight lines in
+  between. They also shape notes that already sound, dry and in the reverb.
+- Curve button in the track header: click in the track to add a point, drag to move it.
+- MCP tool `track_set_volume_curve`.
+
+### Changed
+
+- Project files are written as `format_version` 3. Version 1 and 2 files still load and sound the
+  same.
+
 ## [0.1.0] - 2026-10-26
 
 First public release.
