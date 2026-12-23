@@ -6,10 +6,14 @@
     reason = "tests panic on unexpected errors by design"
 )]
 
-use soundbit_core::{Filter, Instrument, PitchEnvelope, Reverb, ReverbSend, Unison, Vibrato};
+use soundbit_core::{
+    Filter, Instrument, Level, PitchEnvelope, Reverb, ReverbSend, SongPosition, Unison, Vibrato,
+    VolumePoint,
+};
 use soundbit_formats::{FORMAT_VERSION, from_project_json, to_project_json};
 
 const V1: &str = include_str!("fixtures/v1-two-voices.sbproj");
+const V2: &str = include_str!("fixtures/v2-two-tracks.sbproj");
 
 fn has_no_sound_shaping(instrument: &Instrument) -> bool {
     instrument.pitch_envelope == PitchEnvelope::default()
@@ -33,5 +37,31 @@ fn version_1_is_saved_as_the_current_version() {
     let song = from_project_json(V1).expect("version 1 loads");
     let text = to_project_json(&song).expect("serializes");
     assert!(text.contains(&format!("\"format_version\": {FORMAT_VERSION}")));
+    assert_eq!(from_project_json(&text).expect("reloads"), song);
+}
+
+#[test]
+fn version_2_loads_without_volume_curves() {
+    let song = from_project_json(V2).expect("version 2 loads");
+    let tracks: Vec<_> = song.tracks().map(|(_, track)| track).collect();
+    assert_eq!(tracks[1].settings().volume.get(), 35);
+    assert!(tracks[1].settings().muted);
+    assert!(tracks.iter().all(|track| track.volume_curve().is_empty()));
+    let text = to_project_json(&song).expect("serializes");
+    assert!(text.contains(&format!("\"format_version\": {FORMAT_VERSION}")));
+    assert_eq!(from_project_json(&text).expect("reloads"), song);
+}
+
+#[test]
+fn volume_curves_survive_a_round_trip() {
+    let mut song = from_project_json(V2).expect("version 2 loads");
+    let track = song.tracks().next().expect("has tracks").0;
+    let points = [(0, 0, 40), (1, 8, 100)].map(|(bar, step, percent)| VolumePoint {
+        at: SongPosition::new(bar, step),
+        percent: Level::new(percent).expect("in range"),
+    });
+    song.set_volume_curve(track, points.to_vec())
+        .expect("valid");
+    let text = to_project_json(&song).expect("serializes");
     assert_eq!(from_project_json(&text).expect("reloads"), song);
 }
