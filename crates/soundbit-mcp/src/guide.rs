@@ -28,8 +28,8 @@ notes at once (1 per track). Changes that break the profile are rejected with an
 
 Workflow: reference_get (once) -> song_get or song_new -> preset_list + instrument_add_preset \
 (or instrument_add) -> pattern_create -> track_add -> arrangement_place_many for the whole \
-arrangement -> song_get to review -> export_wav to render audio and check the per-track levels \
--> song_save. Paths are relative to the workspace. Errors explain what to fix; read them and \
+arrangement -> song_get to review -> mix_measure to balance the tracks -> export_wav to render \
+audio -> song_save. Paths are relative to the workspace. Errors explain what to fix; read them and \
 retry.";
 
 /// Reference data about voices, profiles, scales and limits.
@@ -40,6 +40,7 @@ pub(crate) fn reference() -> Value {
             "timing": "start and length are in steps; a bar has steps_per_bar steps (steps_per_beat x beats_per_bar).",
             "velocity": "1-127, default 100.",
         },
+        "mixing": "mix_measure reports LUFS, peak and the share of time in which each track sounds, for the song and per section. Balance tracks by lufs, not by the rms of export_wav: rms averages over the whole song, so a track that plays rarely looks quieter than it is. export_wav with stems writes each track as its own file.",
         "voices": {
             "pulse": {"params": {"duty": ["eighth", "quarter", "half", "three_quarters"]}, "use": "NES/Game Boy leads and harmonies; quarter is the classic lead."},
             "triangle": {"params": {}, "use": "NES-style stepped triangle; basslines."},

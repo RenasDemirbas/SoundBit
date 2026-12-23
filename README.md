@@ -16,7 +16,7 @@ writes appears in the editor as it happens, and every change can be undone.
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-9BBC0F.svg)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-stable-306230)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-306230)
-![MCP tools](https://img.shields.io/badge/MCP%20tools-30-9BBC0F)
+![MCP tools](https://img.shields.io/badge/MCP%20tools-31-9BBC0F)
 ![Platforms](https://img.shields.io/badge/Linux%20·%20Windows%20·%20macOS-0F380F)
 
 **[Install](#install)** · **[What you get](#what-you-get)** · **[AI agents](#compose-with-an-ai-agent)** ·
@@ -46,7 +46,7 @@ writes appears in the editor as it happens, and every change can be undone.
   FM keys and effects, stored as plain JSON in [`assets/presets`](assets/presets).
 - **Chip profiles.** Optionally keep a song within what an NES, Game Boy, Commodore 64 or
   Genesis could play: track count, voice types per channel and notes at once.
-- **An MCP server with 30 tools.** Agents create instruments, write whole patterns in one call,
+- **An MCP server with 31 tools.** Agents create instruments, write whole patterns in one call,
   lay out a full arrangement in another, render to WAV and get the level of every track back, so
   they can balance a mix they cannot hear.
 - **Bit-exact audio.** The same song renders to the same samples on every platform. No sound
@@ -117,6 +117,14 @@ that engines such as Godot pick up on import. Add `--intro` to keep everything b
 soundbit render --loop examples/songs/pixel-sunrise.sbproj -o title.wav
 ```
 
+To mix, `measure` lists how loud the mix and every track are in each section, and `--stems` writes
+every track as a file of its own, exactly as long as the mix:
+
+```sh
+soundbit measure examples/songs/pixel-sunrise.sbproj --bars 0-8 --bars 8-16
+soundbit render --stems examples/songs/pixel-sunrise.sbproj -o title.wav
+```
+
 ## Compose with an AI agent
 
 **With the desktop app open**, SoundBit serves MCP over streamable HTTP at
@@ -162,7 +170,7 @@ Each tool's schema describes its parameters, units and ranges; agents read them 
 | Instruments | `preset_list`, `instrument_add_preset`, `instrument_add`, `instrument_update`, `instrument_remove` |
 | Patterns | `pattern_create`, `pattern_get`, `pattern_set_notes`, `pattern_add_notes`, `pattern_remove_notes`, `pattern_transpose`, `pattern_duplicate`, `pattern_update`, `pattern_remove` |
 | Arrangement | `track_add`, `track_update`, `track_remove`, `arrangement_place`, `arrangement_place_many`, `arrangement_clear` |
-| Output | `export_wav` (song, seamless loop, or intro and loop; with peak and RMS per track) |
+| Output | `export_wav` (song, seamless loop, or intro and loop; with peak and RMS per track, optionally every track as its own file), `mix_measure` (loudness, peak and share of sounding time per section and track) |
 | History | `history_undo`, `history_redo` |
 | Reference | `reference_get` (note format, voices, sound shaping, chip profiles, scales, limits) |
 

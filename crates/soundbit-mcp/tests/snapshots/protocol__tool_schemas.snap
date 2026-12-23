@@ -196,7 +196,7 @@ expression: summary
   },
   {
     "annotations": null,
-    "description": "Renders the song to a 16-bit stereo WAV file in the workspace so the user can listen to it. Rendering is deterministic. Reports the peak and RMS level of the mix and of every track, so you can balance the mix without hearing it. Can also export a seamless loop for games.",
+    "description": "Renders the song to a 16-bit stereo WAV file in the workspace so the user can listen to it. Rendering is deterministic. Reports the peak and RMS level of the mix and of every track, so you can balance the mix without hearing it. Can also export a seamless loop for games, and every track as a file of its own.",
     "input_schema": {
       "$defs": {
         "ExportMode": {
@@ -226,6 +226,11 @@ expression: summary
           "$ref": "#/$defs/ExportMode",
           "description": "Defaults to \"song\". Use \"loop\" for game music and ambience that repeats; the file is\nexactly as long as the loop and carries loop points."
         },
+        "overwrite": {
+          "default": false,
+          "description": "With `stems`: replace files that exist already instead of refusing.",
+          "type": "boolean"
+        },
         "path": {
           "description": "Path relative to the workspace, e.g. `renders/theme.wav`.",
           "type": "string"
@@ -238,6 +243,11 @@ expression: summary
             "integer",
             "null"
           ]
+        },
+        "stems": {
+          "default": false,
+          "description": "Also write every unmuted track as a WAV file of its own, with its share of the reverb,\nnext to `path`: `theme-1-Bass.wav`, `theme-2-Lead.wav`. They are exactly as long as the\nmix (32-bit float, before the master limiter). To only check levels use `mix_measure`.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1379,6 +1389,52 @@ expression: summary
       "type": "object"
     },
     "name": "instrument_update"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Measures how loud the mix and every unmuted track are, for the whole song and per section, without writing a file. `lufs` is the loudness people hear (ITU-R BS.1770) while something plays, so compare tracks by it. `sounding_percent` is the share of the time in which the track is heard: a low value means it plays rarely, not that it is quiet. `null` is silence.",
+    "input_schema": {
+      "$defs": {
+        "SectionInput": {
+          "description": "Bars to measure together.",
+          "properties": {
+            "end_bar": {
+              "description": "Bar after the last one.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "start_bar": {
+              "description": "First bar, counted from 0.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "start_bar",
+            "end_bar"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "sections": {
+          "description": "Sections of the song, at most 128. Defaults to sections of 8 bars.",
+          "items": {
+            "$ref": "#/$defs/SectionInput"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "name": "mix_measure"
   },
   {
     "annotations": null,

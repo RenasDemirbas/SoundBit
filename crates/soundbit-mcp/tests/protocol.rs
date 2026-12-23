@@ -326,6 +326,91 @@ async fn batch_placement_and_mix_reports() {
     assert_eq!(export["loop_frames"], Value::Null);
 }
 
+/// A song of ten bars with a steady track, one that plays once, and a muted one.
+async fn compose_for_mixing(client: &Client) {
+    ok(
+        client,
+        "instrument_add",
+        json!({"name": "Lead", "voice": {"type": "sine"}}),
+    )
+    .await;
+    let pattern = json!({"name": "A", "instrument_id": 1,
+        "notes": [{"note": "A4", "start": 0, "length": 16}]});
+    ok(client, "pattern_create", pattern).await;
+    for (name, muted) in [("Steady", false), ("Once", false), ("Muted", true)] {
+        ok(client, "track_add", json!({"name": name, "muted": muted})).await;
+    }
+    let placements = json!({"placements": [
+        {"track_id": 1, "pattern_id": 1, "start_bar": 0, "count": 10},
+        {"track_id": 2, "pattern_id": 1, "start_bar": 9},
+        {"track_id": 3, "pattern_id": 1, "start_bar": 0, "count": 10},
+    ]});
+    ok(client, "arrangement_place_many", placements).await;
+}
+
+#[tokio::test]
+async fn levels_are_measured_per_section() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    let message = fails(&client, "mix_measure", json!({})).await;
+    assert!(message.contains("song is empty"), "{message}");
+    compose_for_mixing(&client).await;
+    ok(&client, "song_save", json!({"path": "song"})).await;
+
+    let measured = ok(&client, "mix_measure", json!({})).await;
+    assert_eq!(measured["sections"][1]["start_bar"], 8);
+    assert_eq!(measured["sections"][1]["end_bar"], 10);
+    let tracks = measured["song"]["tracks"].as_array().expect("tracks");
+    assert_eq!(tracks.len(), 2, "muted tracks are left out");
+    let (steady, once) = (&tracks[0], &tracks[1]);
+    let difference =
+        steady["lufs"].as_f64().expect("audible") - once["lufs"].as_f64().expect("audible");
+    // By RMS the second would be 10 dB quieter.
+    assert!(difference.abs() < 1.0, "{measured}");
+    assert_eq!(steady["sounding_percent"], 100.0);
+    assert_eq!(once["sounding_percent"], 10.0);
+    let silent = &measured["sections"][0]["tracks"][1];
+    assert_eq!(silent["lufs"], Value::Null);
+    assert_eq!(silent["peak_dbfs"], Value::Null);
+    assert_eq!(silent["sounding_percent"], 0.0);
+
+    let chosen = json!({"sections": [{"start_bar": 9, "end_bar": 10}]});
+    let chosen = ok(&client, "mix_measure", chosen).await;
+    assert_eq!(chosen["sections"].as_array().map(Vec::len), Some(1));
+    let wrong = json!({"sections": [{"start_bar": 9, "end_bar": 11}]});
+    let message = fails(&client, "mix_measure", wrong).await;
+    assert!(message.contains("the song has 10 bars"), "{message}");
+
+    let song = ok(&client, "song_get", json!({})).await;
+    assert_eq!(song["unsaved_changes"], false);
+    let files = std::fs::read_dir(dir.path()).expect("readable").count();
+    assert_eq!(files, 1, "measuring writes nothing");
+}
+
+#[tokio::test]
+async fn stems_are_exported_and_not_silently_replaced() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    compose_for_mixing(&client).await;
+    let export = json!({"path": "mix", "stems": true, "mode": "loop"});
+    let report = ok(&client, "export_wav", export.clone()).await;
+    assert_eq!(
+        report["stems"],
+        json!(["mix-1-Steady.wav", "mix-2-Once.wav"])
+    );
+    let size = |name: &str| {
+        std::fs::metadata(dir.path().join(name))
+            .expect("written")
+            .len()
+    };
+    assert_eq!(size("mix-1-Steady.wav"), size("mix-2-Once.wav"));
+
+    let message = fails(&client, "export_wav", export).await;
+    assert!(message.contains("mix-1-Steady.wav"), "{message}");
+    let again = json!({"path": "mix", "stems": true, "overwrite": true});
+    ok(&client, "export_wav", again).await;
+}
+
 #[tokio::test]
 async fn loops_are_exported_with_their_loop_points() {
     let dir = tempfile::tempdir().expect("temp dir");
@@ -379,6 +464,6 @@ async fn tool_schemas_are_stable() {
             })
         })
         .collect();
-    assert_eq!(summary.len(), 30);
+    assert_eq!(summary.len(), 31);
     insta::assert_json_snapshot!("tool_schemas", summary);
 }
