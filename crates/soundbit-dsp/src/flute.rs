@@ -6,8 +6,8 @@
 //! notes and rises with the playing strength.
 
 use crate::Phase;
-use crate::filter::{FilterResponse, Svf};
-use crate::math::{decay_per_sample, sine, sqrt};
+use crate::filter::Svf;
+use crate::math::{decay_per_sample, sine};
 use crate::random::WhiteNoise;
 
 /// Harmonics of the tone. Those above are inaudible at any setting.
@@ -34,9 +34,6 @@ const PUFF_OCTAVE: f64 = 0.25;
 /// The puff is centred this far above the pitch, up to a limit in hertz.
 const PUFF_RATIO: f64 = 3.0;
 const PUFF_MAX_HZ: f64 = 5_000.0;
-
-/// Width of the noise bands (see [`Svf::set_shape`]).
-const NOISE_RESONANCE: f64 = 0.4;
 
 /// Character of a flute. Every value is in `[0, 1]`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -89,10 +86,10 @@ impl FluteOsc {
             * params.breath
             * params.breath
             * air
-            * tune_noise(&mut flute.breath, hz, sample_rate);
+            * flute.breath.tune_noise_band(hz, sample_rate);
         let puff_hz = (hz * PUFF_RATIO).min(PUFF_MAX_HZ).max(hz);
         flute.puff_gain =
-            PUFF_LEVEL * params.puff * tune_noise(&mut flute.puff, puff_hz, sample_rate);
+            PUFF_LEVEL * params.puff * flute.puff.tune_noise_band(puff_hz, sample_rate);
         flute
     }
 
@@ -152,15 +149,6 @@ fn harmonic_levels(params: &FluteParams, hz: f64, strength: f64) -> [f64; HARMON
     })
 }
 
-/// Tunes `filter` to a band around `hz` and returns the gain that gives filtered white noise an
-/// RMS level of 1 at any pitch and sample rate.
-fn tune_noise(filter: &mut Svf, hz: f64, sample_rate: f64) -> f64 {
-    filter.set_shape(FilterResponse::BandPass, NOISE_RESONANCE);
-    filter.set_cutoff(hz, sample_rate);
-    // White noise in [-1, 1) has power 1/3; the band passes pi * hz / (damping * rate) of it.
-    sqrt(3.0 * filter.damping() * sample_rate / (core::f64::consts::PI * hz.max(1.0)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,7 +194,7 @@ mod tests {
         for rate in [44_100.0, 48_000.0, 96_000.0] {
             for hz in [262.0, 1_000.0, 2_000.0] {
                 let mut filter = Svf::default();
-                let gain = tune_noise(&mut filter, hz, rate);
+                let gain = filter.tune_noise_band(hz, rate);
                 let mut noise = WhiteNoise::new(3);
                 let power: f64 = (0..200_000)
                     .map(|_| f64::from(filter.process(noise.next_sample() as f32)) * gain)
