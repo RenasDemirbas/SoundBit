@@ -96,3 +96,36 @@ fn repeated_clips_are_reported_once() {
     // The groove is placed on four bars but should produce a single violation.
     assert_eq!(song.profile_violations().len(), 1);
 }
+
+#[test]
+fn held_notes_count_in_the_bars_after_them() {
+    let demo = demo_song();
+    let mut song = demo.song;
+    song.set_chip_profile(ChipProfile::C64);
+    let held = pattern("Held", demo.lead, &[note("C4", 0, 18)]);
+    let held = song.add_pattern(held).expect("valid pattern");
+    song.place_clip(demo.lead_track, 0, held)
+        .expect("valid clip");
+    // The melody in bar 1 starts with C5 while C4 still sounds.
+    assert_eq!(
+        song.profile_violations(),
+        [ProfileViolation::TooManyNotes {
+            track: demo.lead_track,
+            channel: "Voice 1",
+            bar: 1,
+            pattern: demo.melody,
+            needed: 2,
+            held: 1,
+            max: 1,
+        }]
+    );
+    let message = song.profile_violations()[0].to_string();
+    assert!(
+        message.ends_with("plays 2, counting 1 held from earlier bars"),
+        "{message}"
+    );
+
+    // Two bars later nothing is held any more, and an empty bar in between is fine.
+    song.clear_clip(demo.lead_track, 1).expect("exists");
+    assert_eq!(song.profile_violations(), []);
+}
