@@ -1,7 +1,7 @@
 //! Pattern operations on [`Song`].
 
 use super::{Song, check_capacity};
-use crate::limits::{MAX_HOLD_BARS, MAX_NOTES_PER_PATTERN, MAX_PATTERNS};
+use crate::limits::{MAX_HOLD_BARS, MAX_NOTES_PER_PATTERN, MAX_PATTERNS, MAX_PEDAL_BARS};
 use crate::{ModelError, Pattern, PatternId, Removed};
 
 impl Song {
@@ -98,8 +98,8 @@ impl Song {
     ///
     /// Returns [`ModelError::UnknownInstrument`] if its instrument does not exist,
     /// [`ModelError::LimitReached`] if it has too many notes,
-    /// [`ModelError::NoteOutsideBar`] if a note does not start in the bar, and
-    /// [`ModelError::NoteTooLong`] if one is held for more than
+    /// [`ModelError::NoteOutsideBar`] or [`ModelError::PedalOutsideBar`] if a note or a pedal span
+    /// does not start in the bar, and [`ModelError::NoteTooLong`] if a note is held for more than
     /// [`MAX_HOLD_BARS`](crate::limits::MAX_HOLD_BARS).
     pub fn check_pattern(&self, pattern: &Pattern) -> Result<(), ModelError> {
         if !self.instruments.contains(pattern.instrument) {
@@ -111,7 +111,9 @@ impl Song {
                 max: MAX_NOTES_PER_PATTERN,
             });
         }
-        check_notes(pattern, self.timing.steps_per_bar())
+        let steps_per_bar = self.timing.steps_per_bar();
+        check_pedal(pattern, steps_per_bar)?;
+        check_notes(pattern, steps_per_bar)
     }
 }
 
@@ -134,4 +136,21 @@ pub(super) fn check_notes(pattern: &Pattern, steps_per_bar: u16) -> Result<(), M
         }
     }
     Ok(())
+}
+
+/// Checks that every pedal span starts in a bar of `steps_per_bar` steps and is not too long.
+pub(super) fn check_pedal(pattern: &Pattern, steps_per_bar: u16) -> Result<(), ModelError> {
+    let max = u32::from(steps_per_bar) * u32::from(MAX_PEDAL_BARS);
+    match pattern
+        .pedal()
+        .iter()
+        .find(|span| span.start >= steps_per_bar || u32::from(span.length.get()) > max)
+    {
+        Some(span) => Err(ModelError::PedalOutsideBar {
+            start: span.start,
+            length: span.length.get(),
+            steps_per_bar,
+        }),
+        None => Ok(()),
+    }
 }

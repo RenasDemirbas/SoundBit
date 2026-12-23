@@ -10,8 +10,8 @@ use soundbit_app::command::{
     TimingChanges, TrackChanges, TrackCommand,
 };
 use soundbit_app::model::{
-    ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, PitchClass,
-    Scale, ScaleKind, Song, TrackId, TrackSettings, Voice,
+    ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, PedalSpan,
+    PitchClass, Scale, ScaleKind, Song, TrackId, TrackSettings, Voice,
 };
 
 use instrument::InstrumentUpdate;
@@ -54,6 +54,11 @@ pub(crate) enum Action {
     },
     ToggleNote(NoteToggle),
     ResizeNote(NoteResize),
+    /// Replaces the times at which the sustain pedal is down in a pattern.
+    SetPedal {
+        pattern: u32,
+        spans: Vec<PedalSpan>,
+    },
     AddTrack {
         name: String,
     },
@@ -147,6 +152,9 @@ impl Action {
             }
             Self::ToggleNote(toggle) => toggle.into_command(song)?,
             Self::ResizeNote(resize) => resize.into_command()?,
+            Self::SetPedal { pattern: id, spans } => {
+                PatternCommand::SetPedal(pattern(id), spans).into()
+            }
             Self::AddTrack { name } => TrackCommand::Add(TrackSettings::new(name)).into(),
             Self::UpdateTrack(update) => update.into_command()?,
             Self::RemoveTrack { id } => TrackCommand::Remove(TrackId::new(id)).into(),
@@ -271,6 +279,14 @@ mod tests {
         assert!(command(r#"{"kind": "update_song", "loop_start": 2, "loop_end": 6}"#).is_ok());
         assert!(command(r#"{"kind": "update_song", "clear_loop": true}"#).is_ok());
         assert!(command(r#"{"kind": "update_song", "loop_start": 6, "loop_end": 2}"#).is_err());
+    }
+
+    #[test]
+    fn pedal_spans_deserialize() {
+        let json = r#"{"kind": "set_pedal", "pattern": 1, "spans": [{"start": 0, "length": 24}]}"#;
+        let action: Action = serde_json::from_str(json).expect("valid action");
+        assert!(action.into_command(&Song::new("t")).is_ok());
+        assert!(serde_json::from_str::<Action>(&json.replace("24", "0")).is_err());
     }
 
     #[test]

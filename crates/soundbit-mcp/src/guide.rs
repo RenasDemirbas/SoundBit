@@ -24,6 +24,9 @@ octave: C4 is middle C, F#3, Bb5. Length is in steps. Every note starts in the b
 be held past the end for up to 16 bars: length 32 from step 0 lasts two bars without a new \
 attack. The next bars of the track play along, and the note ends early where the same pitch \
 starts again. Use it to tie flutes, strings and pads over bar lines.
+- A pattern can also have a sustain pedal (pattern_set_pedal): notes that end while it is down \
+ring on until it is lifted. For a piano, change it with every chord. Instruments with let_ring \
+always ring and ignore it.
 - Tracks are lanes. Placing a pattern on a track at a bar creates a clip; each bar of a track \
 holds at most one pattern. Reuse patterns across bars for repetition.
 - An optional chip profile (nes, game_boy, c64, genesis) limits tracks, voices per track and \
@@ -65,9 +68,10 @@ pub(crate) fn reference() -> Value {
             },
             "modal": {
                 "params": {"model": "kalimba | guitar | piano", "brightness": "0-100, 50 natural", "decay": "0-100, 50 natural, +25 doubles the ringing time", "strike": "0-100 finger or hammer noise", "body": "0-100 wooden body"},
-                "use": "Acoustic instruments that ring by themselves; velocity changes the timbre. Set let_ring for arpeggios and open strings. Uses only the envelope's release. Not available in chip profiles. Kalimba C4-C6, guitar E2-E5, piano A0-C8 (let_ring is the sustain pedal: use it within one harmony; brightness 20-30 gives a felt piano).",
+                "use": "Acoustic instruments that ring by themselves; velocity changes the timbre. Set let_ring for arpeggios and open strings. Uses only the envelope's release. Not available in chip profiles. Kalimba C4-C6, guitar E2-E5, piano A0-C8 (use pattern_set_pedal to change the pedal with the harmony instead of let_ring; brightness 20-30 gives a felt piano).",
             },
         },
+        "pedal": "Spans of steps in a pattern. A span may last past the bar (up to 16 bars) but ends where the next one of the same instrument on the track starts. A new span at the step where the old one ends is a pedal change: old notes stop with their release time, notes struck there ring on. Works for every instrument without let_ring; short release_ms make changes clean.",
         "envelope": "attack_ms, decay_ms, release_ms 0-10000; sustain_percent 0-100.",
         "sound_shaping": {
             "pitch_envelope": "semitones -48..48 (start offset, glides to the note) + time_ms. Kick: sine, +36 over 50 ms, play C2. Tom: +12 over 120 ms. Timpani: +5 over 90 ms.",

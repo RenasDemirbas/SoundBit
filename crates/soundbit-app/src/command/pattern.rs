@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU16;
 
-use soundbit_core::{InstrumentId, ModelError, Note, Pattern, PatternId, Pitch, Song};
+use soundbit_core::{InstrumentId, ModelError, Note, Pattern, PatternId, PedalSpan, Pitch, Song};
 
 use crate::CommandError;
 use crate::edit::Edit;
@@ -41,6 +41,8 @@ pub enum PatternCommand {
     /// Change how long a note lasts, also beyond the end of the bar. Fails if there is no such
     /// note or if it would reach into the next one of the same pitch.
     ResizeNote(PatternId, NoteKey, NonZeroU16),
+    /// Replace the times at which the sustain pedal is down; an empty list removes the pedal.
+    SetPedal(PatternId, Vec<PedalSpan>),
     /// Move every note of a pattern by a number of semitones.
     Transpose(PatternId, i32),
     /// Copy a pattern under a new id.
@@ -63,6 +65,7 @@ impl PatternCommand {
             Self::AddNotes(id, notes) => format!("Add {} note(s) to {id}", notes.len()),
             Self::RemoveNotes(id, keys) => format!("Remove {} note(s) from {id}", keys.len()),
             Self::ResizeNote(id, key, _) => format!("Change length of {} in {id}", key.pitch),
+            Self::SetPedal(id, _) => format!("Change pedal of {id}"),
             Self::Transpose(id, semitones) => format!("Transpose {id} by {semitones:+} semitones"),
             Self::Duplicate { source, .. } => format!("Duplicate {source}"),
             Self::Remove(id) => format!("Remove {id}"),
@@ -99,6 +102,11 @@ impl PatternCommand {
             }
             Self::ResizeNote(id, key, length) => {
                 Edit::ReplacePattern(id, with_resized_note(song, id, key, length)?)
+            }
+            Self::SetPedal(id, spans) => {
+                let mut pattern = current(song, id)?;
+                pattern.set_pedal(spans)?;
+                Edit::ReplacePattern(id, pattern)
             }
             Self::Transpose(id, semitones) => {
                 Edit::ReplacePattern(id, transposed(song, id, semitones)?)

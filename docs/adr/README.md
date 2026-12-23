@@ -18,6 +18,7 @@ decision, write a new ADR that supersedes the old one and update the old one's s
 | [0010](0010-piano-model.md) | Piano model | Proposed |
 | [0011](0011-humanize.md) | Humanized notes | Proposed |
 | [0012](0012-notes-over-bar-lines.md) | Notes held over bar lines | Proposed |
+| [0013](0013-sustain-pedal.md) | A sustain pedal in patterns | Proposed |
 
 ## Template
 

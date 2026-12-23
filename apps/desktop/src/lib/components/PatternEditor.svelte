@@ -7,6 +7,7 @@
   import { editor } from '../stores/editor.svelte';
   import { transport } from '../stores/transport.svelte';
   import PatternToolbar from './PatternToolbar.svelte';
+  import PedalRow from './PedalRow.svelte';
   import StepNumbers from './StepNumbers.svelte';
 
   /** Pitch centred in view for an empty pattern. */
@@ -28,7 +29,7 @@
 
   const notes = $derived(drag ? withLength(drag.pattern.notes, drag.note, drag.length) : (pattern?.notes ?? []));
   const grid = $derived.by(() => {
-    const columns = stepsPerBar + stepsPastBar(notes, stepsPerBar, stepsPerBeat);
+    const columns = stepsPerBar + stepsPastBar([...notes, ...(pattern?.pedal ?? [])], stepsPerBar, stepsPerBeat);
     if (!drag) return rollGrid(columns, width);
     return { ...drag.grid, columns: Math.max(columns, drag.grid.columns) };
   });
@@ -116,6 +117,7 @@
         onpointerup={onPointerUp}
         onpointercancel={() => (drag = null)}
       ></canvas>
+      <PedalRow {pattern} {grid} {stepsPerBar} />
     </div>
   {:else}
     <p class="muted empty">Create or select a pattern to edit its notes.</p>

@@ -59,6 +59,7 @@ pub(crate) fn apply(
     let longest = u64::from(humanize.timing.get()) * u64::from(sample_rate) / 1_000;
     let delay = (longest as f64 * 0.5 * (1.0 + timing)) as u64;
     let length = event.off - event.on;
+    let key_length = event.key_off - event.on;
     let latest = section.1.saturating_sub(1).max(event.on);
     let written_off = event.off;
     event.on = (event.on + delay).min(latest);
@@ -66,6 +67,7 @@ pub(crate) fn apply(
     if written_off <= section.1 {
         event.off = event.off.min(section.1).max(event.on);
     }
+    event.key_off = (event.on + key_length).min(event.off);
 }
 
 /// A short sequence of numbers that belongs to one note: Steele, Lea and Flood's `SplitMix64`.

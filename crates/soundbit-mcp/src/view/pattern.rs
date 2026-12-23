@@ -3,7 +3,7 @@
 use std::fmt::Write;
 
 use serde_json::{Value, json};
-use soundbit_app::model::{Pattern, PatternId, Song};
+use soundbit_app::model::{Pattern, PatternId, PedalSpan, Song};
 
 /// Width of one grid cell: the longest note name ("C#-1") plus a space.
 const CELL: usize = 5;
@@ -42,14 +42,17 @@ pub(crate) fn pattern_view(song: &Song, id: PatternId) -> Value {
         "instrument": {"id": pattern.instrument.get(), "name": instrument},
         "steps_per_bar": steps_per_bar,
         "notes": notes,
+        "pedal": pattern.pedal().iter().map(|span| json!({
+            "start": span.start, "length": span.length.get(),
+        })).collect::<Vec<_>>(),
         "grid": tracker_grid(pattern, steps_per_bar),
         "placed_at": placed_at,
     })
 }
 
 /// One row per step. Each column is a voice lane: a note name where a note starts, `|` while
-/// it is held, `.` when silent. Chords use several lanes. If notes are held past the bar, a last
-/// row `>>` shows for how many steps.
+/// it is held, `.` when silent. Chords use several lanes. Patterns with a pedal get another
+/// column for it. If notes are held past the bar, a last row `>>` shows for how many steps.
 pub(crate) fn tracker_grid(pattern: &Pattern, steps_per_bar: u16) -> String {
     // Greedily assign each note to the first lane that is free at its start.
     let mut lane_ends: Vec<u32> = Vec::new();
@@ -69,6 +72,9 @@ pub(crate) fn tracker_grid(pattern: &Pattern, steps_per_bar: u16) -> String {
 
     let lanes = lane_ends.len().max(1);
     let mut grid = String::new();
+    if !pattern.pedal().is_empty() {
+        let _ = writeln!(grid, "   {:width$}ped", "", width = lanes * CELL);
+    }
     for step in 0..steps_per_bar {
         let mut cells = vec![".".to_owned(); lanes];
         for (lane, note) in &placed {
@@ -77,6 +83,9 @@ pub(crate) fn tracker_grid(pattern: &Pattern, steps_per_bar: u16) -> String {
             } else if u32::from(note.start) < u32::from(step) && u32::from(step) < note.end() {
                 "|".clone_into(&mut cells[*lane]);
             }
+        }
+        if !pattern.pedal().is_empty() {
+            cells.push(pedal_mark(pattern, step).to_owned());
         }
         write_row(&mut grid, &format!("{step:02}"), &cells);
     }
@@ -100,6 +109,15 @@ fn write_row(grid: &mut String, label: &str, cells: &[String]) {
     }
     grid.truncate(grid.trim_end().len());
     grid.push('\n');
+}
+
+fn pedal_mark(pattern: &Pattern, step: u16) -> &'static str {
+    let down = |span: &&PedalSpan| span.start <= step && u32::from(step) < span.end();
+    match pattern.pedal().iter().find(down) {
+        Some(span) if span.start == step => "*",
+        Some(_) => "|",
+        None => ".",
+    }
 }
 
 #[cfg(test)]
@@ -129,6 +147,26 @@ mod tests {
             .expect("valid");
         let grid = tracker_grid(&pattern, 2);
         assert_eq!(grid, "00 C4\n01 E4\n>> +8\n");
+    }
+
+    #[test]
+    fn grid_shows_the_pedal() {
+        let mut pattern = Pattern::new("p", InstrumentId::new(1));
+        pattern
+            .set_notes(vec![note("C4", 0, 1), note("E4", 0, 1)])
+            .expect("valid");
+        let span = |start, length| PedalSpan::new(start, length).expect("valid");
+        pattern
+            .set_pedal(vec![span(0, 2), span(2, 1)])
+            .expect("no overlap");
+        let grid = tracker_grid(&pattern, 4);
+        let rows: Vec<_> = grid.lines().collect();
+        assert_eq!(rows[0].find("ped"), rows[1].find('*'));
+        assert_eq!(rows[1], "00 C4   E4   *");
+        assert_eq!(
+            rows[2..],
+            ["01 .    .    |", "02 .    .    *", "03 .    .    ."]
+        );
     }
 
     #[test]

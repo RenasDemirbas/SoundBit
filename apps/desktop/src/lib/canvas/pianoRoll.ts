@@ -17,8 +17,13 @@ export const MAX_STEP_WIDTH = 96;
 /** Most columns shown, so the canvas stays within the size browsers can draw. */
 const MAX_COLUMNS = 512;
 
-/** Steps to show after the bar: every beat that held notes reach, and one more to drag into. */
-export function stepsPastBar(notes: Note[], stepsPerBar: number, stepsPerBeat: number): number {
+/** Steps to show after the bar: every beat that held notes or the pedal reach, and one more to
+ * drag into. */
+export function stepsPastBar(
+  notes: { start: number; length: number }[],
+  stepsPerBar: number,
+  stepsPerBeat: number,
+): number {
   const reach = Math.max(0, ...notes.map((note) => note.start + note.length - stepsPerBar));
   const beats = Math.ceil(reach / stepsPerBeat) + 1;
   return Math.min(beats * stepsPerBeat, Math.max(MAX_COLUMNS - stepsPerBar, 0));

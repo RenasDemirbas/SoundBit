@@ -4,8 +4,8 @@ use crate::patch::Patch;
 use crate::schedule::TrackPlan;
 use crate::voice::{Voice, VoiceFrame};
 
-/// Notes a single track can sound at once. When all are busy, the quietest ringing note fades
-/// out; if none rings, the oldest note is cut.
+/// Notes a single track can sound at once. When all are busy, the quietest note that rings by
+/// itself or by the pedal fades out; if there is none, the oldest note is cut.
 pub(crate) const VOICES_PER_TRACK: usize = 8;
 
 /// Extra voices for ringing notes that are fading out to make room.
@@ -70,8 +70,12 @@ impl TrackPlayer {
                 && !patch.rings_at(event.pitch)
             {
                 let clock = self.clock;
-                self.free_voice(fade_samples(sample_rate))
-                    .start(patch, event, sample_rate, clock);
+                self.free_voice(position, fade_samples(sample_rate)).start(
+                    patch,
+                    event,
+                    sample_rate,
+                    clock,
+                );
             }
         }
     }
@@ -121,10 +125,8 @@ impl TrackPlayer {
             if let Some(patch) = patches.get(event.patch) {
                 let fade = fade_samples(sample_rate);
                 let clock = self.clock;
-                if patch.rings_at(event.pitch) {
-                    self.damp(event.pitch, fade);
-                }
-                self.free_voice(fade)
+                self.damp(event.pitch, patch.rings_at(event.pitch), now, fade);
+                self.free_voice(now, fade)
                     .start(patch, event, sample_rate, clock);
             }
             self.next_event += 1;
@@ -146,23 +148,25 @@ impl TrackPlayer {
     }
 
     // RT-SAFE
-    /// Stops notes still ringing at `pitch`: striking a string again ends its old sound.
-    fn damp(&mut self, pitch: u8, fade: f32) {
+    /// Stops notes at `pitch` that the pedal holds, and with `ringing` also those that ring by
+    /// themselves: striking a string again ends its old sound.
+    fn damp(&mut self, pitch: u8, ringing: bool, now: u64, fade: f32) {
         for voice in &mut self.voices {
-            if voice.is_active() && voice.rings() && voice.pitch_key() == pitch {
+            let let_go = voice.is_let_go(now) && (ringing || !voice.rings());
+            if voice.is_active() && let_go && voice.pitch_key() == pitch {
                 voice.fade_out(fade);
             }
         }
     }
 
     // RT-SAFE
-    /// A voice for a new note. If all are busy, the quietest ringing note fades out, or the
-    /// oldest one is cut if none rings.
-    fn free_voice(&mut self, fade: f32) -> &mut Voice {
+    /// A voice for a new note. If all are busy, the quietest note that has been let go but still
+    /// rings fades out, or the oldest one is cut if there is none.
+    fn free_voice(&mut self, now: u64, fade: f32) -> &mut Voice {
         let sounding = |voice: &Voice| voice.is_active() && !voice.is_fading();
         let busy = self.voices.iter().filter(|voice| sounding(voice)).count();
         if busy >= VOICES_PER_TRACK {
-            match self.quietest(|voice| sounding(voice) && voice.rings()) {
+            match self.quietest(|voice| sounding(voice) && voice.is_let_go(now)) {
                 Some(index) => self.voices[index].fade_out(fade),
                 None => return self.oldest(),
             }

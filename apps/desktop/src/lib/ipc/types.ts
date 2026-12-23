@@ -132,11 +132,18 @@ export interface Note {
   velocity: number;
 }
 
+/** The sustain pedal is down for `length` steps, maybe beyond the end of the bar. */
+export interface PedalSpan {
+  start: number;
+  length: number;
+}
+
 export interface Pattern {
   id: number;
   name: string;
   instrument: number;
   notes: Note[];
+  pedal: PedalSpan[];
 }
 
 export interface Clip {
@@ -245,6 +252,7 @@ export type Action =
   | { kind: 'transpose_pattern'; id: number; semitones: number }
   | { kind: 'toggle_note'; pattern: number; start: number; pitch: number; length: number }
   | { kind: 'resize_note'; pattern: number; start: number; pitch: number; length: number }
+  | { kind: 'set_pedal'; pattern: number; spans: PedalSpan[] }
   | { kind: 'add_track'; name: string }
   | { kind: 'update_track'; id: number; name?: string; muted?: boolean; volume?: number }
   | { kind: 'remove_track'; id: number }

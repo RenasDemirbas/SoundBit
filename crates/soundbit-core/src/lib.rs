@@ -20,6 +20,7 @@ mod levels;
 pub mod limits;
 mod note;
 mod pattern;
+mod pedal;
 mod pitch;
 mod ranged;
 mod reverb;
@@ -44,6 +45,7 @@ pub use instrument::{
 pub use levels::{Level, Pan, Volume};
 pub use note::{Note, Velocity};
 pub use pattern::Pattern;
+pub use pedal::PedalSpan;
 pub use pitch::{Pitch, PitchClass};
 pub use reverb::{Reverb, ReverbDamping, ReverbSend, RoomSize};
 pub use scale::{Scale, ScaleKind};

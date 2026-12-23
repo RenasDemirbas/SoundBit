@@ -38,6 +38,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Pattern editor: drag the end of a note to change its length. The steps after the bar show how
   far notes are held, and so do lines in the arrangement.
 - MCP: `length` may reach past the bar; pattern and arrangement grids show held notes.
+- Sustain pedal in patterns (ADR 0013): notes that end while it is down ring on until it is lifted,
+  also over bar lines. Where one span follows another, only the old notes stop. Instruments with
+  `let_ring` ignore it.
+- Pattern editor: a pedal row below the notes. MCP tool `pattern_set_pedal`, which renews the pedal
+  once per bar unless told otherwise.
 
 ### Changed
 

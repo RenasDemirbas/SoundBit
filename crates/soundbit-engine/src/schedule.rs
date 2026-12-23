@@ -14,7 +14,9 @@ use crate::patch::Patch;
 pub(crate) struct NoteEvent {
     /// Sample at which the note starts.
     pub(crate) on: u64,
-    /// Sample at which the note is released.
+    /// Sample at which the note ends, as if a key was let go.
+    pub(crate) key_off: u64,
+    /// Sample at which the note is released: `key_off`, or later if the pedal is down then.
     pub(crate) off: u64,
     /// Written end of a note that is held beyond its bar. Such a note is started again when
     /// playback jumps into it.
@@ -160,7 +162,8 @@ impl Schedule {
         self.end
     }
 
-    /// Sample at which the last note is released, at least [`Schedule::end_sample`].
+    /// Sample at which the last note is released, at least [`Schedule::end_sample`]. The pedal can
+    /// hold notes beyond the last bar.
     pub fn last_release(&self) -> u64 {
         self.last_off
     }
@@ -238,11 +241,12 @@ impl Planner<'_> {
             .iter()
             .position(|&instrument| instrument == placed.instrument)?;
         let step = u64::from(placed.start);
-        let off = self.clock.sample_at(u64::from(placed.end));
+        let key_off = self.clock.sample_at(u64::from(placed.end));
         let mut event = NoteEvent {
             on: self.clock.sample_at(step),
-            off,
-            held_until: placed.held.then_some(off),
+            key_off,
+            off: self.clock.sample_at(u64::from(placed.release)),
+            held_until: placed.held.then_some(key_off),
             patch,
             pitch: placed.note.pitch.get(),
             velocity: f32::from(placed.note.velocity.get()) / 127.0,

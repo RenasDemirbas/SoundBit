@@ -14,9 +14,9 @@ use soundbit_app::command::{
 };
 use soundbit_app::model::{
     Bpm, ChipProfile, DutyCycle, EnvelopeTime, FilterCutoff, FilterMode, Instrument, InstrumentId,
-    Level, LoopRange, ModelError, Note, Pattern, PatternId, Pitch, PitchSweep, ReverbSend,
-    RoomSize, Scale, ScaleKind, Song, TrackId, TrackSettings, UnisonVoices, VibratoDepth, Voice,
-    Volume,
+    Level, LoopRange, ModelError, Note, Pattern, PatternId, PedalSpan, Pitch, PitchSweep,
+    ReverbSend, RoomSize, Scale, ScaleKind, Song, TrackId, TrackSettings, UnisonVoices,
+    VibratoDepth, Voice, Volume,
 };
 use soundbit_app::{Command, CommandError, Created, Editor, Origin, ProfilePolicy, Session};
 
@@ -194,6 +194,7 @@ fn every_command(lead: InstrumentId, pattern: PatternId, track: TrackId) -> Vec<
             NonZeroU16::new(24).expect("not zero"),
         )
         .into(),
+        PatternCommand::SetPedal(pattern, vec![PedalSpan::new(10, 24).expect("ok")]).into(),
         PatternCommand::Transpose(pattern, 12).into(),
         PatternCommand::Update(
             pattern,

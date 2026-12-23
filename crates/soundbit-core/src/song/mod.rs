@@ -95,8 +95,8 @@ impl Song {
     /// # Errors
     ///
     /// Returns [`ModelError::PatternDoesNotFit`] if a pattern has notes that start beyond the
-    /// new bar length, and [`ModelError::NoteTooLong`] if a held note lasts too many of the new
-    /// bars.
+    /// new bar length, [`ModelError::NoteTooLong`] if a held note lasts too many of the new bars,
+    /// and [`ModelError::PedalOutsideBar`] if the pedal goes down beyond the new length.
     pub fn set_timing(&mut self, timing: TimeSettings) -> Result<TimeSettings, ModelError> {
         let steps_per_bar = timing.steps_per_bar();
         for (id, pattern) in self.patterns.iter() {
@@ -111,6 +111,9 @@ impl Song {
                 },
                 other => other,
             })?;
+        }
+        for (_, pattern) in self.patterns.iter() {
+            patterns::check_pedal(pattern, steps_per_bar)?;
         }
         Ok(std::mem::replace(&mut self.timing, timing))
     }
@@ -178,7 +181,7 @@ impl Song {
     }
 
     /// Time in seconds until the last note has ended, at least [`Song::length_seconds`]. Notes
-    /// held in the last bars can make it longer.
+    /// held in the last bars, or the pedal, can make it longer.
     pub fn playing_seconds(&self) -> f64 {
         self.seconds_at(self.last_note_end().max(self.arrangement_end()))
     }

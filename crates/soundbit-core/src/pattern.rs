@@ -1,10 +1,10 @@
-//! Patterns: the notes that start within one bar, for one instrument.
+//! Patterns: the notes that start within one bar, for one instrument, with its sustain pedal.
 
 use std::num::NonZeroU16;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{InstrumentId, ModelError, Note, Pitch};
+use crate::{InstrumentId, ModelError, Note, PedalSpan, Pitch, pedal};
 
 /// The notes of one bar, played by a single instrument.
 ///
@@ -20,6 +20,7 @@ pub struct Pattern {
     /// Instrument that plays the notes.
     pub instrument: InstrumentId,
     notes: Vec<Note>,
+    pedal: Vec<PedalSpan>,
 }
 
 #[derive(Deserialize)]
@@ -28,6 +29,8 @@ struct PatternData {
     instrument: InstrumentId,
     #[serde(default)]
     notes: Vec<Note>,
+    #[serde(default)]
+    pedal: Vec<PedalSpan>,
 }
 
 impl TryFrom<PatternData> for Pattern {
@@ -36,6 +39,7 @@ impl TryFrom<PatternData> for Pattern {
     fn try_from(data: PatternData) -> Result<Self, Self::Error> {
         let mut pattern = Self::new(data.name, data.instrument);
         pattern.set_notes(data.notes)?;
+        pattern.set_pedal(data.pedal)?;
         Ok(pattern)
     }
 }
@@ -47,6 +51,7 @@ impl Pattern {
             name: name.into(),
             instrument,
             notes: Vec::new(),
+            pedal: Vec::new(),
         }
     }
 
@@ -107,6 +112,23 @@ impl Pattern {
             insert_sorted(&mut staged, note)?;
         }
         Ok(std::mem::replace(&mut self.notes, staged))
+    }
+
+    /// When the sustain pedal is down, sorted by start. Spans never overlap.
+    pub fn pedal(&self) -> &[PedalSpan] {
+        &self.pedal
+    }
+
+    /// Replaces the pedal spans and returns the previous ones. Nothing changes on error.
+    ///
+    /// Where one span ends and the next begins at the same step, the pedal is lifted and pressed
+    /// again: the old notes end, and those struck at that step ring on.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ModelError::OverlappingPedal`] if two spans overlap.
+    pub fn set_pedal(&mut self, spans: Vec<PedalSpan>) -> Result<Vec<PedalSpan>, ModelError> {
+        Ok(std::mem::replace(&mut self.pedal, pedal::sorted(spans)?))
     }
 
     /// Removes all notes and returns them.
@@ -237,6 +259,25 @@ mod tests {
         assert!(pattern.resize_note(0, c4, steps(9)).is_err());
         assert_eq!(pattern.notes(), [note("C4", 0, 2), note("C4", 8, 40)]);
         assert_eq!(pattern.resize_note(4, c4, steps(1)), Ok(None));
+    }
+
+    #[test]
+    fn pedal_spans_may_touch_but_not_overlap() {
+        let span = |start, length| PedalSpan::new(start, length).expect("not empty");
+        let mut pattern = pattern();
+        pattern
+            .set_pedal(vec![span(8, 24), span(0, 8)])
+            .expect("touching is fine");
+        assert_eq!(pattern.pedal(), [span(0, 8), span(8, 24)]);
+        assert_eq!(
+            pattern.set_pedal(vec![span(0, 8), span(7, 1)]),
+            Err(ModelError::OverlappingPedal {
+                start: 7,
+                previous: 0
+            })
+        );
+        assert_eq!(pattern.pedal().len(), 2);
+        assert!(PedalSpan::new(0, 0).is_err());
     }
 
     #[test]

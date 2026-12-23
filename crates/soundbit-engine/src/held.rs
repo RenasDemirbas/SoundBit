@@ -55,6 +55,7 @@ mod tests {
     fn event(on: u64, held_until: Option<u64>) -> NoteEvent {
         NoteEvent {
             on,
+            key_off: held_until.unwrap_or(on + 1),
             off: held_until.unwrap_or(on + 1),
             held_until,
             patch: 0,

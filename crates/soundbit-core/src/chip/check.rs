@@ -58,7 +58,7 @@ pub enum ProfileViolation {
         pattern: PatternId,
         /// Notes sounding at once.
         needed: usize,
-        /// Notes among them that are held from earlier bars.
+        /// Notes among them that are held from earlier bars, by a long note or the pedal.
         held: usize,
         /// Notes the channel allows at once.
         max: usize,
@@ -119,14 +119,14 @@ fn check_track(song: &Song, track: TrackId, channel: &Channel, found: &mut Vec<P
             });
         }
         let bar_start = u32::from(bar) * steps_per_bar;
-        held.retain(|note| note.end > bar_start);
+        held.retain(|note| note.release > bar_start);
         let first = notes.partition_point(|note| note.bar < bar);
         let own = notes[first..]
             .iter()
             .copied()
             .take_while(|note| note.bar == bar);
         let sounding = held.iter().copied().chain(own.clone());
-        let needed = most_at_once(sounding.map(|note| (note.start.max(bar_start), note.end)));
+        let needed = most_at_once(sounding.map(|note| (note.start.max(bar_start), note.release)));
         if needed > channel.polyphony && too_many.insert(pattern_id) {
             found.push(ProfileViolation::TooManyNotes {
                 track,
@@ -138,6 +138,6 @@ fn check_track(song: &Song, track: TrackId, channel: &Channel, found: &mut Vec<P
                 max: channel.polyphony,
             });
         }
-        held.extend(own.filter(|note| note.held));
+        held.extend(own);
     }
 }

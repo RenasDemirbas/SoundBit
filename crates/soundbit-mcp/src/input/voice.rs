@@ -20,7 +20,7 @@ pub(crate) enum ModalModelInput {
     Kalimba,
     /// Nylon-string classical guitar, E2-E5.
     Guitar,
-    /// Piano, A0-C8. `let_ring` is its sustain pedal.
+    /// Piano, A0-C8. Use `pattern_set_pedal` for its sustain pedal.
     Piano,
 }
 
