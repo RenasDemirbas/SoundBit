@@ -272,7 +272,7 @@ impl ModalOsc {
                 index += 1;
             }
         }
-        if self.next_bend != self.bend {
+        if (self.next_bend - self.bend).abs() > 0.0 {
             self.bend = self.next_bend;
             for index in 0..self.count {
                 self.tune(index);

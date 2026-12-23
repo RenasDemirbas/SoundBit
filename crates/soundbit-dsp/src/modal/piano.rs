@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn stretch_makes_partials_of_octaves_agree() {
-        assert_eq!(piano_stretch(440.0), 0.0);
+        assert!(piano_stretch(440.0).abs() <= 0.0);
         let first = |hz: f64| hz * exp2(piano_stretch(hz) / 1_200.0);
         let partial = |hz: f64, n: f64| {
             let (bass, treble) = stiffness(hz);

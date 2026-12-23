@@ -286,7 +286,7 @@ mod tests {
         );
         let error =
             voice(r#"{"type": "modal", "model": "kalimba", "decay": 101}"#).expect_err("too much");
-        assert_eq!(error, "decay must be between 0 and 100, got 101");
+        assert_eq!(error, "modal decay must be between 0 and 100, got 101");
     }
 
     #[test]
