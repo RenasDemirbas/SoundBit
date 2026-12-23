@@ -4,7 +4,14 @@
   import { editor } from '../stores/editor.svelte';
   import Icon from '../ui/Icon.svelte';
 
-  let { track, channel, color }: { track: Track; channel: string | null; color: string } = $props();
+  interface Props {
+    track: Track;
+    channel: string | null;
+    color: string;
+    editingCurve: boolean;
+    oncurve: () => void;
+  }
+  let { track, channel, color, editingCurve, oncurve }: Props = $props();
 
   function rename(event: Event & { currentTarget: HTMLInputElement }): void {
     const name = event.currentTarget.value.trim();
@@ -22,6 +29,14 @@
     title="Remove track"
     aria-label="Remove track"
     onclick={() => void editor.act({ kind: 'remove_track', id: track.id })}><Icon name="trash" size={14} /></button
+  >
+  <button
+    class="icon-button"
+    class:on={editingCurve}
+    title={editingCurve ? 'Back to the clips' : 'Edit the volume curve'}
+    aria-label="Edit volume curve"
+    aria-pressed={editingCurve}
+    onclick={oncurve}><Icon name="curve" size={15} /></button
   >
   <button
     class="icon-button"
