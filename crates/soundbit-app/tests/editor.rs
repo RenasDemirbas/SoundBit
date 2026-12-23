@@ -166,22 +166,8 @@ fn song_commands() -> Vec<Command> {
     ]
 }
 
-fn every_command(lead: InstrumentId, pattern: PatternId, track: TrackId) -> Vec<Command> {
-    let mut commands = song_commands();
-    commands.extend([
-        InstrumentCommand::Update(lead, shaping_changes()).into(),
-        InstrumentCommand::Update(
-            lead,
-            InstrumentChanges {
-                volume: Some(Volume::new(50).expect("ok")),
-                envelope: EnvelopeChanges {
-                    sustain: Some(Level::new(40).expect("ok")),
-                    ..Default::default()
-                },
-                ..Default::default()
-            },
-        )
-        .into(),
+fn note_commands(pattern: PatternId) -> [Command; 4] {
+    [
         PatternCommand::AddNotes(pattern, vec![note("G4", 8, 4)]).into(),
         PatternCommand::RemoveNotes(
             pattern,
@@ -201,6 +187,28 @@ fn every_command(lead: InstrumentId, pattern: PatternId, track: TrackId) -> Vec<
         )
         .into(),
         PatternCommand::SetPedal(pattern, vec![PedalSpan::new(10, 24).expect("ok")]).into(),
+    ]
+}
+
+fn every_command(lead: InstrumentId, pattern: PatternId, track: TrackId) -> Vec<Command> {
+    let mut commands = song_commands();
+    commands.extend([
+        InstrumentCommand::Update(lead, shaping_changes()).into(),
+        InstrumentCommand::Update(
+            lead,
+            InstrumentChanges {
+                volume: Some(Volume::new(50).expect("ok")),
+                envelope: EnvelopeChanges {
+                    sustain: Some(Level::new(40).expect("ok")),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .into(),
+    ]);
+    commands.extend(note_commands(pattern));
+    commands.extend([
         PatternCommand::Transpose(pattern, 12).into(),
         PatternCommand::Update(
             pattern,

@@ -11,11 +11,13 @@
 use std::time::Instant;
 
 use soundbit_core::{
-    Instrument, ModalModel, ModalVoice, Note, Pattern, Pitch, Song, TrackSettings, Voice,
+    Bpm, Instrument, Level, ModalModel, ModalVoice, Note, Pattern, Pitch, Song, SongPosition,
+    TempoChange, TempoPoint, TrackSettings, Voice, VolumePoint,
 };
 use soundbit_engine::{Engine, Schedule};
 
-/// Every track plays eight ringing notes at once, with vibrato.
+/// Every track plays eight ringing notes at once, with vibrato and a volume curve, while the tempo
+/// glides.
 fn full_song(model: ModalModel) -> Song {
     let mut song = Song::new("Load");
     let mut instrument = Instrument::new("Modal", Voice::Modal(ModalVoice::new(model)));
@@ -36,7 +38,19 @@ fn full_song(model: ModalModel) -> Song {
             .add_track(TrackSettings::new(format!("T{index}")))
             .expect("room");
         song.place_clip(track, 0, pattern).expect("valid");
+        let curve = [(0, 40), (8, 100)].map(|(step, percent)| VolumePoint {
+            at: SongPosition::new(0, step),
+            percent: Level::new(percent).expect("in range"),
+        });
+        song.set_volume_curve(track, curve.to_vec())
+            .expect("valid points");
     }
+    song.set_tempo_points(vec![TempoPoint {
+        at: SongPosition::new(1, 0),
+        bpm: Bpm::new(60).expect("in range"),
+        change: TempoChange::Glide,
+    }])
+    .expect("valid point");
     song
 }
 
