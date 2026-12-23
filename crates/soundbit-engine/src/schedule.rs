@@ -1,6 +1,6 @@
 //! Songs compiled into sample-accurate playback plans.
 
-use soundbit_core::{InstrumentId, Pattern, Song, Track, TrackId};
+use soundbit_core::{InstrumentId, Pattern, Reverb, Song, Track, TrackId};
 use soundbit_dsp::ReverbParams;
 
 use crate::clock::StepClock;
@@ -85,11 +85,6 @@ impl Schedule {
             .map(|(_, instrument)| Patch::compile(instrument, sample_rate))
             .collect();
         let uses_reverb = patches.iter().any(|patch| patch.reverb_send > 0.0);
-        let room = song.reverb();
-        let reverb = ReverbParams {
-            size: f32::from(room.size.get()) / 100.0,
-            damping: f32::from(room.damping.get()) / 100.0,
-        };
         let end = clock.sample_at(u64::from(song.length_bars()) * steps_per_bar);
         let loop_region = song.loop_range().map(|range| {
             let bar = |bar: u16| clock.sample_at(u64::from(bar) * steps_per_bar);
@@ -116,7 +111,7 @@ impl Schedule {
             clock,
             steps_per_bar,
             loop_region,
-            reverb,
+            reverb: reverb_params(song.reverb()),
             uses_reverb,
         })
     }
@@ -174,6 +169,13 @@ impl Schedule {
 
     pub(crate) fn tracks(&self) -> &[TrackPlan] {
         &self.tracks
+    }
+}
+
+fn reverb_params(room: Reverb) -> ReverbParams {
+    ReverbParams {
+        size: f32::from(room.size.get()) / 100.0,
+        damping: f32::from(room.damping.get()) / 100.0,
     }
 }
 

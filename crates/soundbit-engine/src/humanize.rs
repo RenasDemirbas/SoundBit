@@ -120,9 +120,9 @@ mod tests {
         assert!(values.iter().any(|value| *value > 0.8) && values.iter().any(|v| *v < -0.8));
 
         let reference = place(16, 1, 60);
-        assert_eq!(first(reference), first(reference));
+        assert_eq!(first(reference).to_bits(), first(reference).to_bits());
         for other in [place(17, 1, 60), place(16, 2, 60), place(16, 1, 61)] {
-            assert_ne!(first(reference), first(other));
+            assert_ne!(first(reference).to_bits(), first(other).to_bits());
         }
     }
 
