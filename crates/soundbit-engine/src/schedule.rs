@@ -30,7 +30,7 @@ pub(crate) struct TrackPlan {
 }
 
 /// Converts between bar positions and sample positions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PositionMap {
     clock: StepClock,
     steps_per_bar: u64,
@@ -73,7 +73,7 @@ impl Schedule {
     /// Returns [`EngineError::InvalidSampleRate`] for unsupported sample rates.
     pub fn compile(song: &Song, sample_rate: u32) -> Result<Self, EngineError> {
         check_sample_rate(sample_rate)?;
-        let clock = StepClock::new(song.timing(), sample_rate);
+        let clock = StepClock::new(song.timing(), &song.tempo_map(), sample_rate);
         let steps_per_bar = u64::from(song.timing().steps_per_bar());
 
         let instrument_ids: Vec<InstrumentId> = song.instruments().map(|(id, _)| id).collect();
@@ -114,7 +114,7 @@ impl Schedule {
     /// on the control side after the schedule moves to the audio thread.
     pub fn position_map(&self) -> PositionMap {
         PositionMap {
-            clock: self.clock,
+            clock: self.clock.clone(),
             steps_per_bar: self.steps_per_bar.max(1),
         }
     }
