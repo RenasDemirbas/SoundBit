@@ -166,6 +166,9 @@ export interface PresetInfo {
   voice: VoiceKind;
 }
 
+/** What to export: the song with its tail, a seamless loop, or everything up to and including the loop. */
+export type ExportMode = 'song' | 'loop' | 'intro_and_loop';
+
 export interface PlaybackState {
   playing: boolean;
   position_bars: number | null;
@@ -186,6 +189,9 @@ export type Action =
       scale_kind?: ScaleKind;
       reverb_size?: number;
       reverb_damping?: number;
+      loop_start?: number;
+      loop_end?: number;
+      clear_loop?: boolean;
     }
   | { kind: 'add_instrument'; name: string; voice: Voice }
   | { kind: 'add_preset'; preset: string }

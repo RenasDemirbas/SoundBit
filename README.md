@@ -109,6 +109,14 @@ soundbit render examples/songs/clash-of-banners.sbproj -o clash.wav
 soundbit info examples/songs/first-light.sbproj
 ```
 
+For game music and ambience, `--loop` renders the loop region (or the whole song) as a seamless
+loop: what still rings at its end is heard at its beginning, and the file carries loop points
+that engines such as Godot pick up on import. Add `--intro` to keep everything before the loop:
+
+```sh
+soundbit render --loop examples/songs/pixel-sunrise.sbproj -o title.wav
+```
+
 ## Compose with an AI agent
 
 **With the desktop app open**, SoundBit serves MCP over streamable HTTP at
@@ -154,7 +162,7 @@ Each tool's schema describes its parameters, units and ranges; agents read them 
 | Instruments | `preset_list`, `instrument_add_preset`, `instrument_add`, `instrument_update`, `instrument_remove` |
 | Patterns | `pattern_create`, `pattern_get`, `pattern_set_notes`, `pattern_add_notes`, `pattern_remove_notes`, `pattern_transpose`, `pattern_duplicate`, `pattern_update`, `pattern_remove` |
 | Arrangement | `track_add`, `track_update`, `track_remove`, `arrangement_place`, `arrangement_place_many`, `arrangement_clear` |
-| Output | `export_wav` (with peak and RMS per track) |
+| Output | `export_wav` (song, seamless loop, or intro and loop; with peak and RMS per track) |
 | History | `history_undo`, `history_redo` |
 | Reference | `reference_get` (note format, voices, sound shaping, chip profiles, scales, limits) |
 

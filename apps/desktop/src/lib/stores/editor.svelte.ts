@@ -2,7 +2,7 @@
 
 import { backend, errorMessage } from '../ipc/client';
 import { chooseProjectToOpen, chooseProjectToSave, chooseWavToSave, confirmDiscard } from '../ipc/dialogs';
-import type { Action, EditorState, Environment, Instrument, Pattern, PresetInfo } from '../ipc/types';
+import type { Action, EditorState, Environment, ExportMode, Instrument, Pattern, PresetInfo } from '../ipc/types';
 
 /** How long information messages stay in the status bar. */
 const MESSAGE_SECONDS = 5;
@@ -79,9 +79,9 @@ class EditorStore {
     });
   }
 
-  async exportWav(): Promise<void> {
+  async exportWav(mode: ExportMode = 'song'): Promise<void> {
     const path = await chooseWavToSave();
-    if (path) await this.run(async () => this.notify(await backend.exportWav(path)));
+    if (path) await this.run(async () => this.notify(await backend.exportWav(path, mode)));
   }
 
   /** Shows a message in the status bar. Information fades after a few seconds; errors stay

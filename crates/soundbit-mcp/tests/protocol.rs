@@ -323,6 +323,23 @@ async fn batch_placement_and_mix_reports() {
         tracks.iter().all(|track| track["rms"].as_f64() > Some(0.0)),
         "{export}"
     );
+    assert_eq!(export["loop_frames"], Value::Null);
+
+    // One bar at 120 bpm and 48 kHz is 96000 frames.
+    ok(
+        &client,
+        "song_update",
+        json!({"loop_start": 1, "loop_end": 2}),
+    )
+    .await;
+    let export = ok(
+        &client,
+        "export_wav",
+        json!({"path": "loop", "mode": "loop"}),
+    )
+    .await;
+    assert_eq!(export["loop_frames"], json!({"start": 0, "end": 96_000}));
+    assert_eq!(export["seconds"], 2.0);
 }
 
 #[tokio::test]

@@ -5,6 +5,8 @@ mod mcp;
 mod play;
 mod render;
 
+use soundbit_app::RenderMode;
+
 use crate::cli::Command;
 
 pub(crate) fn run(command: Command) -> anyhow::Result<()> {
@@ -13,7 +15,16 @@ pub(crate) fn run(command: Command) -> anyhow::Result<()> {
             input,
             output,
             sample_rate,
-        } => render::run(&input, output.as_deref(), sample_rate),
+            looping,
+            intro,
+        } => {
+            let mode = match (looping, intro) {
+                (false, _) => RenderMode::Song,
+                (true, false) => RenderMode::Loop,
+                (true, true) => RenderMode::IntroAndLoop,
+            };
+            render::run(&input, output.as_deref(), sample_rate, mode)
+        }
         Command::Info { input } => info::run(&input),
         Command::Play {
             input,

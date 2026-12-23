@@ -25,5 +25,5 @@ pub use playback::Playback;
 pub use presets::PresetLibrary;
 pub use session::{ExportReport, Session, SharedSession, TrackLevel};
 pub use soundbit_core as model;
-pub use soundbit_engine::RenderOptions;
+pub use soundbit_engine::{LoopPoints, RenderMode, RenderOptions};
 pub use soundbit_formats::Preset;

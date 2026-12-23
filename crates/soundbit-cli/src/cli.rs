@@ -24,6 +24,12 @@ pub(crate) enum Command {
         /// Sample rate in hertz.
         #[arg(long, default_value_t = 48_000)]
         sample_rate: u32,
+        /// Render the loop region (or the whole song) as a seamless loop with loop points.
+        #[arg(long = "loop")]
+        looping: bool,
+        /// Keep everything before the loop in the file, so it starts with the intro.
+        #[arg(long, requires = "looping")]
+        intro: bool,
     },
     /// Play a project through the default audio device.
     Play {

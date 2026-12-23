@@ -4,7 +4,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
-import type { Action, EditorState, Environment, PlaybackState, PresetInfo } from './types';
+import type { Action, EditorState, Environment, ExportMode, PlaybackState, PresetInfo } from './types';
 
 export const backend = {
   getState: () => invoke<EditorState>('get_state'),
@@ -15,7 +15,7 @@ export const backend = {
   newSong: (title: string) => invoke<EditorState>('new_song', { title }),
   openProject: (path: string) => invoke<EditorState>('open_project', { path }),
   saveProject: (path: string | null) => invoke<EditorState>('save_project', { path }),
-  exportWav: (path: string) => invoke<string>('export_wav', { path }),
+  exportWav: (path: string, mode: ExportMode) => invoke<string>('export_wav', { path, mode }),
   play: (fromBar: number, looping: boolean) => invoke<PlaybackState>('play', { fromBar, looping }),
   stop: () => invoke<PlaybackState>('stop'),
   playbackState: () => invoke<PlaybackState>('playback_state'),

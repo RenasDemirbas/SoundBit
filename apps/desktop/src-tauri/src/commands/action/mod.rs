@@ -10,8 +10,8 @@ use soundbit_app::command::{
     TimingChanges, TrackChanges, TrackCommand,
 };
 use soundbit_app::model::{
-    ChipProfile, Instrument, InstrumentId, ModelError, Pattern, PatternId, PitchClass, Scale,
-    ScaleKind, Song, TrackId, TrackSettings, Voice,
+    ChipProfile, Instrument, InstrumentId, LoopRange, ModelError, Pattern, PatternId, PitchClass,
+    Scale, ScaleKind, Song, TrackId, TrackSettings, Voice,
 };
 
 use instrument::InstrumentUpdate;
@@ -81,6 +81,12 @@ pub(crate) struct SongSettings {
     scale_kind: Option<ScaleKind>,
     reverb_size: Option<u8>,
     reverb_damping: Option<u8>,
+    /// First bar of the loop region; set together with `loop_end`.
+    loop_start: Option<u16>,
+    /// Bar after the last looped bar.
+    loop_end: Option<u16>,
+    #[serde(default)]
+    clear_loop: bool,
 }
 
 /// Track properties to change.
@@ -200,6 +206,12 @@ impl SongSettings {
         if reverb != ReverbChanges::default() {
             commands.push(SongCommand::UpdateReverb(reverb).into());
         }
+        if self.clear_loop {
+            commands.push(SongCommand::SetLoopRange(None).into());
+        } else if let (Some(start), Some(end)) = (self.loop_start, self.loop_end) {
+            let range = LoopRange::new(start, end).map_err(|error| error.to_string())?;
+            commands.push(SongCommand::SetLoopRange(Some(range)).into());
+        }
         Ok(Command::Batch {
             label: "Change song settings".to_owned(),
             commands,
@@ -237,6 +249,18 @@ mod tests {
         ));
         let json = r#"{"kind": "add_instrument", "name": "Lead", "voice": {"type": "pulse", "duty": "quarter"}}"#;
         assert!(serde_json::from_str::<Action>(json).is_ok());
+    }
+
+    #[test]
+    fn loop_region_is_set_and_checked() {
+        let command = |json| {
+            serde_json::from_str::<Action>(json)
+                .expect("valid action")
+                .into_command(&Song::new("t"))
+        };
+        assert!(command(r#"{"kind": "update_song", "loop_start": 2, "loop_end": 6}"#).is_ok());
+        assert!(command(r#"{"kind": "update_song", "clear_loop": true}"#).is_ok());
+        assert!(command(r#"{"kind": "update_song", "loop_start": 6, "loop_end": 2}"#).is_err());
     }
 
     #[test]

@@ -13,6 +13,7 @@ decision, write a new ADR that supersedes the old one and update the old one's s
 | [0005](0005-live-playback-and-desktop-app.md) | Live playback, desktop app and embedded MCP endpoint | Accepted |
 | [0006](0006-sound-shaping-reverb-and-presets.md) | Sound shaping, reverb and data-driven presets | Accepted |
 | [0007](0007-gpl-license.md) | License: GPL-3.0-or-later | Accepted |
+| [0008](0008-seamless-loops.md) | Seamless loop export | Accepted |
 
 ## Template
 

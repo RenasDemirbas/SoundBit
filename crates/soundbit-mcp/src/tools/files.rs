@@ -7,7 +7,7 @@ use rmcp::{tool, tool_router};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;
-use soundbit_app::{RenderOptions, Session};
+use soundbit_app::{RenderMode, RenderOptions, Session};
 
 use super::{ToolResult, attempt, refuse, reply};
 use crate::SoundBitServer;
@@ -36,6 +36,29 @@ pub(crate) struct SongOpenInput {
     discard_unsaved: bool,
 }
 
+/// What part of the song to export.
+#[derive(Debug, Clone, Copy, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ExportMode {
+    /// The song once, with its release and reverb tail.
+    #[default]
+    Song,
+    /// Only the loop region (or the whole song without one) as a seamless loop.
+    Loop,
+    /// Everything from the start of the song, ending with a seamless loop.
+    IntroAndLoop,
+}
+
+impl From<ExportMode> for RenderMode {
+    fn from(mode: ExportMode) -> Self {
+        match mode {
+            ExportMode::Song => Self::Song,
+            ExportMode::Loop => Self::Loop,
+            ExportMode::IntroAndLoop => Self::IntroAndLoop,
+        }
+    }
+}
+
 /// Where and how to export.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct ExportWavInput {
@@ -43,6 +66,10 @@ pub(crate) struct ExportWavInput {
     path: String,
     /// Sample rate in hertz, 8000-192000. Defaults to 48000.
     sample_rate: Option<u32>,
+    /// Defaults to "song". Use "loop" for game music and ambience that repeats; the file is
+    /// exactly as long as the loop and carries loop points.
+    #[serde(default)]
+    mode: ExportMode,
 }
 
 /// An error and its causes as one sentence.
@@ -110,7 +137,7 @@ impl SoundBitServer {
         description = "Renders the song to a 16-bit stereo WAV file in the workspace so the \
                           user can listen to it. Rendering is deterministic. Reports the peak and \
                           RMS level of the mix and of every track, so you can balance the mix \
-                          without hearing it."
+                          without hearing it. Can also export a seamless loop for games."
     )]
     fn export_wav(&self, Parameters(input): Parameters<ExportWavInput>) -> ToolResult {
         let path = attempt!(self.workspace().resolve(&input.path, "wav"));
@@ -130,6 +157,7 @@ impl SoundBitServer {
             sample_rate: input
                 .sample_rate
                 .unwrap_or(RenderOptions::default().sample_rate),
+            mode: input.mode.into(),
             ..RenderOptions::default()
         };
         match session.export_wav(&path, &options) {
@@ -153,6 +181,10 @@ impl SoundBitServer {
                     "peak": rounded(report.peak),
                     "rms": rounded(report.rms),
                     "tracks": tracks,
+                    "loop_frames": report.loop_points.map(|points| json!({
+                        "start": points.start,
+                        "end": points.end,
+                    })),
                 }))
             }
             Err(error) => refuse(describe(&error)),

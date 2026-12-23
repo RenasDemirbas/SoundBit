@@ -2,9 +2,10 @@
 
 use std::path::PathBuf;
 
+use serde::Deserialize;
 use serde_json::Value;
 use soundbit_app::model::Song;
-use soundbit_app::{RenderOptions, Session};
+use soundbit_app::{RenderMode, RenderOptions, Session};
 use tauri::State;
 
 use super::{CommandResult, describe, snapshot};
@@ -38,11 +39,38 @@ pub(crate) fn save_project(
     snapshot(&session)
 }
 
+/// What the export menu offers. Mirrored by `ExportMode` in `src/lib/ipc/types.ts`.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ExportMode {
+    Song,
+    Loop,
+    IntroAndLoop,
+}
+
+impl From<ExportMode> for RenderMode {
+    fn from(mode: ExportMode) -> Self {
+        match mode {
+            ExportMode::Song => Self::Song,
+            ExportMode::Loop => Self::Loop,
+            ExportMode::IntroAndLoop => Self::IntroAndLoop,
+        }
+    }
+}
+
 #[tauri::command]
-pub(crate) fn export_wav(state: State<'_, AppState>, path: PathBuf) -> CommandResult<String> {
+pub(crate) fn export_wav(
+    state: State<'_, AppState>,
+    path: PathBuf,
+    mode: ExportMode,
+) -> CommandResult<String> {
     let session = state.session();
+    let options = RenderOptions {
+        mode: mode.into(),
+        ..RenderOptions::default()
+    };
     let report = session
-        .export_wav(&path, &RenderOptions::default())
+        .export_wav(&path, &options)
         .map_err(|error| describe(&error))?;
     Ok(format!(
         "Exported {} ({:.1} s)",

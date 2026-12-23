@@ -2,11 +2,12 @@
 
 use std::fs::{self, File};
 use std::io::BufWriter;
+use std::num::TryFromIntError;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use soundbit_core::Song;
-use soundbit_engine::{CHANNELS, RenderOptions, render};
+use soundbit_engine::{CHANNELS, LoopPoints, RenderOptions, render};
 use soundbit_formats::{FormatError, from_project_json, to_project_json, write_wav};
 
 use crate::{AppError, Editor};
@@ -25,6 +26,8 @@ pub struct ExportReport {
     pub rms: f32,
     /// Level of every track's contribution, in track order.
     pub tracks: Vec<TrackLevel>,
+    /// The part of the file to repeat, if a loop was exported.
+    pub loop_points: Option<LoopPoints>,
 }
 
 /// How loud one track is in an export, measured before the master limiter.
@@ -120,7 +123,8 @@ impl Session {
         Ok(())
     }
 
-    /// Renders the song and writes it as a 16-bit WAV file.
+    /// Renders the song and writes it as a 16-bit WAV file. Loops are marked in the file, so
+    /// game engines and samplers know which part to repeat.
     ///
     /// # Errors
     ///
@@ -133,6 +137,11 @@ impl Session {
     ) -> Result<ExportReport, AppError> {
         let path = path.as_ref();
         let rendered = render(self.song(), options)?;
+        let loop_frames = rendered
+            .loop_points
+            .map(|points| Ok(u32::try_from(points.start)?..u32::try_from(points.end)?))
+            .transpose()
+            .map_err(|_: TryFromIntError| format_error(path, FormatError::AudioTooLong))?;
         let file = File::create(path).map_err(|source| AppError::Write {
             path: path.to_owned(),
             source,
@@ -142,6 +151,7 @@ impl Session {
             &rendered.samples,
             CHANNELS,
             rendered.sample_rate,
+            loop_frames,
         )
         .map_err(|source| format_error(path, source))?;
         Ok(ExportReport {
@@ -156,6 +166,7 @@ impl Session {
                     rms: root(track.mean_square),
                 })
                 .collect(),
+            loop_points: rendered.loop_points,
         })
     }
 }

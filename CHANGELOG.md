@@ -7,6 +7,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Seamless loop export (ADR 0008): the loop region, or the whole song, as a WAV file exactly as
+  long as the loop. Releases and reverb from its end ring on at its beginning. Optionally with
+  the intro in front. In the File menu, as `soundbit render --loop [--intro]`, and as the `mode`
+  of the MCP tool `export_wav`.
+- Exported loops carry loop points in a `smpl` chunk, which Godot and most samplers read.
+- The loop region can be set in the desktop app's song settings.
+
+### Changed
+
+- MCP schema (additive): `export_wav` accepts `mode` and reports `loop_frames`.
+
 ## [0.1.0] - 2026-10-26
 
 First public release.
