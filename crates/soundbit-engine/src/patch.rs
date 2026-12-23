@@ -88,6 +88,7 @@ impl Patch {
         }
     }
 
+    // RT-SAFE
     /// Whether a note at `pitch` ignores its written end.
     pub(crate) fn rings_at(&self, pitch: u8) -> bool {
         pitch >= self.rings_from

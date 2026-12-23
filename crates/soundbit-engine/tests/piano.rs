@@ -127,8 +127,8 @@ fn dampers_stop_all_but_the_highest_notes() {
         let samples = note(&damped, pitch, 100, 0.375, 48_000);
         rms(slice(&samples, 0.9, 0.2, 48_000))
     };
-    assert_eq!(after_end(60), 0.0);
-    assert_eq!(after_end(88), 0.0);
+    assert!(after_end(60) <= 0.0);
+    assert!(after_end(88) <= 0.0);
     assert!(after_end(91) > 1e-3);
 }
 

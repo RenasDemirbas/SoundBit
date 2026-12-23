@@ -72,7 +72,7 @@ fn notes_end_and_stay_silent() {
             samples += 1;
             assert!(samples < 60 * 48_000, "{model:?} never ends");
         }
-        assert_eq!(note.next_sample(), 0.0);
+        assert!(note.next_sample().abs() <= 0.0);
     }
 }
 
