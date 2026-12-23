@@ -1,6 +1,6 @@
 # 0002. Song domain model
 
-- Status: Accepted
+- Status: Accepted (note length amended by [0012](0012-notes-over-bar-lines.md))
 - Date: 2026-10-25
 
 ## Context

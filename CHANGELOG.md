@@ -7,6 +7,21 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Notes can be held over the bar line, for up to 16 bars and without a new attack (ADR 0012). They
+  sound along with the following clips of their track and end where the same pitch starts again.
+  Seeking and looping into a held note start it there, and chip profiles count it in later bars.
+- Pattern editor: drag the end of a note to change its length. The steps after the bar show how
+  far notes are held, and so do lines in the arrangement.
+- MCP: `length` may reach past the bar; pattern and arrangement grids show held notes.
+
+### Changed
+
+- Project files are written as `format_version` 3. Version 1 and 2 files still load and sound the
+  same.
+- Changing the time settings fails only if a note would no longer start in its bar.
+
 ## [0.1.0] - 2026-10-26
 
 First public release.
