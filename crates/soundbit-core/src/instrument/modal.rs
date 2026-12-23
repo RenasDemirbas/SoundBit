@@ -9,22 +9,22 @@ use crate::ranged::ranged;
 ranged! {
     /// Strength of the high partials in percent; harder notes are brighter as well. 50 is
     /// natural.
-    ModalBrightness(u8): 0..=100, default 50, "brightness"
+    ModalBrightness(u8): 0..=100, default 50, "modal brightness"
 }
 
 ranged! {
     /// How long notes ring, in percent. 50 is natural; every 25 more doubles the time.
-    ModalDecay(u8): 0..=100, default 50, "decay"
+    ModalDecay(u8): 0..=100, default 50, "modal decay"
 }
 
 ranged! {
     /// Noise of the finger or hammer at the start, in percent. 50 is natural.
-    ModalStrike(u8): 0..=100, default 50, "strike"
+    ModalStrike(u8): 0..=100, default 50, "modal strike"
 }
 
 ranged! {
     /// Resonance of the wooden body, in percent. 50 is natural.
-    ModalBody(u8): 0..=100, default 50, "body"
+    ModalBody(u8): 0..=100, default 50, "modal body"
 }
 
 /// The acoustic instrument a [`ModalVoice`] models.

@@ -78,6 +78,7 @@ impl Voice {
         self.pitch_key
     }
 
+    // RT-SAFE
     /// Rough loudness, to find the quietest note.
     pub(crate) fn power(&self) -> f64 {
         let level =
@@ -94,26 +95,7 @@ impl Voice {
         self.layer_count = unison.layers.clamp(1, MAX_UNISON);
         self.layer_ratios = unison.ratios;
         self.layer_gain = unison.gain;
-        for (index, layer) in self.layers.iter_mut().take(self.layer_count).enumerate() {
-            let note = NoteStart {
-                hz: self.hz * unison.ratios[index],
-                sample_rate,
-                velocity: event.velocity,
-                phase: unison.phases[index],
-                seed: noise_seed(event, index),
-            };
-            layer.start(&patch.source, &note);
-        }
-        self.modal = match &patch.source {
-            SourcePatch::Modal(params) => Some(ModalOsc::new(
-                params,
-                self.hz,
-                sample_rate,
-                f64::from(event.velocity),
-                noise_seed(event, 0),
-            )),
-            _ => None,
-        };
+        self.start_sources(patch, event);
         self.modulated = !patch.pitch.is_static();
         self.pitch.start(patch.pitch, sample_rate);
         self.filter.start(patch.filter, sample_rate);
@@ -128,6 +110,32 @@ impl Voice {
         self.fade = 1.0;
         self.released = false;
         self.active = true;
+    }
+
+    // RT-SAFE
+    /// Starts the unison layers, or the modal oscillator, at the pitch set before.
+    fn start_sources(&mut self, patch: &Patch, event: &NoteEvent) {
+        let unison = &patch.unison;
+        for (index, layer) in self.layers.iter_mut().take(self.layer_count).enumerate() {
+            let note = NoteStart {
+                hz: self.hz * unison.ratios[index],
+                sample_rate: self.sample_rate,
+                velocity: event.velocity,
+                phase: unison.phases[index],
+                seed: noise_seed(event, index),
+            };
+            layer.start(&patch.source, &note);
+        }
+        self.modal = match &patch.source {
+            SourcePatch::Modal(params) => Some(ModalOsc::new(
+                params,
+                self.hz,
+                self.sample_rate,
+                f64::from(event.velocity),
+                noise_seed(event, 0),
+            )),
+            _ => None,
+        };
     }
 
     // RT-SAFE
@@ -194,6 +202,7 @@ impl Voice {
         }
     }
 
+    // RT-SAFE
     /// Whether a note that nothing releases has come to its natural end.
     fn has_died_away(&self) -> bool {
         match &self.modal {

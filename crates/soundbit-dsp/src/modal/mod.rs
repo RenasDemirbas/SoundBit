@@ -266,7 +266,7 @@ impl ModalOsc {
                 index += 1;
             }
         }
-        if self.next_bend != self.bend {
+        if (self.next_bend - self.bend).abs() > 0.0 {
             self.bend = self.next_bend;
             for index in 0..self.count {
                 self.tune(index);
@@ -367,7 +367,7 @@ mod tests {
                 samples += 1;
                 assert!(samples < 20 * 48_000, "{model:?} never ends");
             }
-            assert_eq!(note.next_sample(), 0.0);
+            assert!(note.next_sample().abs() <= 0.0);
         }
     }
 

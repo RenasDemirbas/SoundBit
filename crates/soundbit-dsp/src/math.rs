@@ -253,9 +253,9 @@ mod tests {
             let x = f64::from(i) * f64::from(i) * 1e-5 * f64::from(i);
             assert!(close(sqrt(x), x.sqrt(), x.sqrt() * 1e-14), "sqrt({x})");
         }
-        assert_eq!(sqrt(4.0), 2.0);
-        assert_eq!(sqrt(0.0), 0.0);
-        assert_eq!(sqrt(-1.0), 0.0);
+        assert!(close(sqrt(4.0), 2.0, 0.0));
+        assert!(close(sqrt(0.0), 0.0, 0.0));
+        assert!(close(sqrt(-1.0), 0.0, 0.0));
     }
 
     #[test]
@@ -263,7 +263,7 @@ mod tests {
         let gain = decay_per_sample(0.5, 48_000.0);
         let level = (0..24_000).fold(1.0, |level, _| level * gain);
         assert!(close(level, 1e-3, 1e-8), "{level}");
-        assert_eq!(decay_per_sample(0.0, 48_000.0), 0.0);
+        assert!(close(decay_per_sample(0.0, 48_000.0), 0.0, 0.0));
     }
 
     #[test]
