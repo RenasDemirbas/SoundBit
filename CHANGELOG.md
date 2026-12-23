@@ -15,10 +15,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the MCP tool `export_wav`.
 - Exported loops carry loop points in a `smpl` chunk, which Godot and most samplers read.
 - The loop region can be set in the desktop app's song settings.
+- Stem export (ADR 0016): every track that is not muted as a WAV file of its own, with its share of
+  the reverb and exactly as long as the mix. In the File menu, as `soundbit render --stems`, and as
+  `stems` of the MCP tool `export_wav`. Existing files are only replaced when allowed.
+- Loudness in LUFS (ITU-R BS.1770), peak and share of sounding time per section, for the mix and
+  every track: MCP tool `mix_measure`, `soundbit measure`, and "Measure levels" in the File menu.
 
 ### Changed
 
-- MCP schema (additive): `export_wav` accepts `mode` and reports `loop_frames`.
+- MCP schema (additive): `export_wav` accepts `mode`, `stems` and `overwrite`, and reports
+  `loop_frames` and `stems`.
 
 ## [0.1.0] - 2026-10-26
 
