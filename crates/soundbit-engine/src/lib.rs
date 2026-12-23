@@ -15,6 +15,7 @@
 mod clock;
 mod engine;
 mod error;
+mod held;
 mod meter;
 mod patch;
 pub mod realtime;

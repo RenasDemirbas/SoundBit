@@ -15,7 +15,7 @@ const BLOCK_FRAMES: usize = 512;
 pub struct RenderOptions {
     /// Output sample rate in hertz.
     pub sample_rate: u32,
-    /// Longest time notes may keep releasing after the arrangement ends.
+    /// Longest time notes may keep releasing after the last one has ended.
     pub max_tail_seconds: u32,
 }
 
@@ -77,7 +77,7 @@ impl Rendered {
 /// Returns [`EngineError::InvalidSampleRate`] for unsupported sample rates.
 pub fn render(song: &Song, options: &RenderOptions) -> Result<Rendered, EngineError> {
     let schedule = Schedule::compile(song, options.sample_rate)?;
-    let limit = schedule.end_sample()
+    let limit = schedule.last_release()
         + u64::from(options.max_tail_seconds) * u64::from(options.sample_rate);
     let mut engine = Engine::new(schedule);
     engine.enable_metering();
