@@ -45,9 +45,19 @@
       void editor.exportWav();
     }
   }
+
+  /** Escape deselects the pattern, unless it closes a menu or leaves a text field. Runs before
+   * the menus see the key, while an open one can still be found. */
+  function onEscape(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    const target = event.target;
+    if (target instanceof HTMLInputElement && !['range', 'checkbox'].includes(target.type)) return;
+    if (document.querySelector('[role="menu"], [role="dialog"]')) return;
+    editor.deselectPattern();
+  }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onkeydowncapture={onEscape} />
 
 <div class="app">
   <TopBar />

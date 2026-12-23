@@ -30,6 +30,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `humanize` for instruments: small deviations in pitch, volume and timing from note to note, for
   every voice kind. They follow from the note's place in the song, so renders stay bit-exact
   (ADR 0011).
+- Escape deselects the pattern in the desktop app. With none selected, a click in the arrangement
+  selects a clip instead of overwriting it.
 
 ### Changed
 

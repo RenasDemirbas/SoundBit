@@ -8,6 +8,7 @@
     'Click a bar: place the selected pattern',
     'Click it again or right-click: clear',
     'Alt+click: select its pattern',
+    'Escape: deselect, so that a click selects a clip',
     'Click the bar numbers: play from there',
   ].join('\n');
 
