@@ -1,6 +1,6 @@
 # 0008. Seamless loop export
 
-- Status: Accepted
+- Status: Proposed
 - Date: 2026-12-23
 
 ## Context
