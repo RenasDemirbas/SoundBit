@@ -324,6 +324,26 @@ async fn batch_placement_and_mix_reports() {
         "{export}"
     );
     assert_eq!(export["loop_frames"], Value::Null);
+}
+
+#[tokio::test]
+async fn loops_are_exported_with_their_loop_points() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let client = connect(dir.path()).await;
+    ok(&client, "instrument_add_preset", json!({"preset": "kick"})).await;
+    ok(
+        &client,
+        "pattern_create",
+        json!({"name": "Beat", "instrument_id": 1, "notes": [{"note": "C2", "start": 0}]}),
+    )
+    .await;
+    ok(&client, "track_add", json!({"name": "Drums"})).await;
+    ok(
+        &client,
+        "arrangement_place",
+        json!({"track_id": 1, "pattern_id": 1, "start_bar": 0, "count": 2}),
+    )
+    .await;
 
     // One bar at 120 bpm and 48 kHz is 96000 frames.
     ok(

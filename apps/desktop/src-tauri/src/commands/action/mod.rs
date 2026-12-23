@@ -172,7 +172,20 @@ impl Action {
 }
 
 impl SongSettings {
+    /// Sets or clears the loop region, if asked to.
+    fn loop_command(&self) -> Result<Option<Command>, String> {
+        let range = match (self.clear_loop, self.loop_start, self.loop_end) {
+            (true, _, _) => None,
+            (false, Some(start), Some(end)) => {
+                Some(LoopRange::new(start, end).map_err(|error| error.to_string())?)
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(SongCommand::SetLoopRange(range).into()))
+    }
+
     fn into_command(self, song: &Song) -> Result<Command, String> {
+        let loop_region = self.loop_command()?;
         let mut commands: Vec<Command> = Vec::new();
         if self.title.is_some() {
             let changes = MetaChanges {
@@ -206,12 +219,7 @@ impl SongSettings {
         if reverb != ReverbChanges::default() {
             commands.push(SongCommand::UpdateReverb(reverb).into());
         }
-        if self.clear_loop {
-            commands.push(SongCommand::SetLoopRange(None).into());
-        } else if let (Some(start), Some(end)) = (self.loop_start, self.loop_end) {
-            let range = LoopRange::new(start, end).map_err(|error| error.to_string())?;
-            commands.push(SongCommand::SetLoopRange(Some(range)).into());
-        }
+        commands.extend(loop_region);
         Ok(Command::Batch {
             label: "Change song settings".to_owned(),
             commands,
